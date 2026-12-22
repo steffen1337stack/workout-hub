@@ -1,0 +1,293 @@
+/* ==========================================================================
+   WorkoutHub — Design Tokens (Light & Dark Theme)
+   Mobile-First Athletic Design System
+   ========================================================================== */
+
+:root {
+  /* Color Palette — Light Mode (Default) */
+  --bg-canvas: #f4f6fa;
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #f8fafc;
+  --bg-surface-hover: #f1f5f9;
+  --bg-elevated: #ffffff;
+  --bg-overlay: rgba(15, 23, 42, 0.56);
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-inverse: #ffffff;
+
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-focus: #2563eb;
+
+  /* Brand & Action Colors */
+  --accent-primary: #2563eb;
+  --accent-primary-hover: #1d4ed8;
+  --accent-primary-active: #1e40af;
+  --accent-primary-soft: #eff6ff;
+  --accent-primary-soft-border: #bfdbfe;
+  --accent-primary-text: #1d4ed8;
+
+  /* Semantic Status Colors */
+  --color-success: #059669;
+  --color-success-solid: #10b981;
+  --color-success-soft: #ecfdf5;
+  --color-success-border: #a7f3d0;
+
+  --color-warning: #d97706;
+  --color-warning-solid: #f59e0b;
+  --color-warning-soft: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-danger-border: #fecaca;
+
+  --color-favorite: #f59e0b;
+
+  /* Category Pill Tokens (Accessible Contrast >= 4.5:1) */
+  --cat-kraft-bg: #eff6ff;
+  --cat-kraft-fg: #1d4ed8;
+  --cat-hiit-bg: #fff7ed;
+  --cat-hiit-fg: #c2410c;
+  --cat-ausdauer-bg: #ecfeff;
+  --cat-ausdauer-fg: #0e7490;
+  --cat-mobility-bg: #ecfdf5;
+  --cat-mobility-fg: #047857;
+  --cat-ganzkoerper-bg: #f5f3ff;
+  --cat-ganzkoerper-fg: #6d28d9;
+  --cat-core-bg: #fdf2f8;
+  --cat-core-fg: #be185d;
+  --cat-sonstiges-bg: #f1f5f9;
+  --cat-sonstiges-fg: #334155;
+
+  /* Difficulty Badges */
+  --diff-leicht-bg: #ecfdf5;
+  --diff-leicht-fg: #047857;
+  --diff-mittel-bg: #fffbeb;
+  --diff-mittel-fg: #b45309;
+  --diff-intensiv-bg: #fef2f2;
+  --diff-intensiv-fg: #b91c1c;
+
+  /* Player Auto-Flow Phase Tokens (2-Meter Gym Readability, WCAG AA/AAA) */
+  --phase-prep-accent: #1d4ed8;
+  --phase-prep-on-accent: #ffffff;
+  --phase-prep-soft: #eff6ff;
+  --phase-prep-border: #60a5fa;
+  --phase-prep-fg: #1d4ed8;
+
+  --phase-work-accent: #047857;
+  --phase-work-on-accent: #ffffff;
+  --phase-work-soft: #ecfdf5;
+  --phase-work-border: #10b981;
+  --phase-work-fg: #047857;
+
+  --phase-rest-accent: #b45309;
+  --phase-rest-on-accent: #ffffff;
+  --phase-rest-soft: #fffbeb;
+  --phase-rest-border: #f59e0b;
+  --phase-rest-fg: #b45309;
+
+  --phase-paused-accent: #334155;
+  --phase-paused-on-accent: #ffffff;
+  --phase-paused-soft: #f1f5f9;
+  --phase-paused-border: #94a3b8;
+  --phase-paused-fg: #334155;
+
+  /* Skeleton Shimmer */
+  --skeleton-base: #e2e8f0;
+  --skeleton-highlight: #f1f5f9;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     /* 12px */
+  --text-sm: 0.875rem;    /* 14px */
+  --text-base: 1rem;      /* 16px */
+  --text-lg: 1.125rem;    /* 18px */
+  --text-xl: 1.25rem;     /* 20px */
+  --text-2xl: 1.5rem;     /* 24px */
+  --text-3xl: 1.875rem;   /* 30px */
+  --text-4xl: 2.5rem;     /* 40px */
+  --text-timer: clamp(2.5rem, 11vw, 3.75rem);
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
+
+  /* Touch Targets */
+  --touch-min: 48px;
+  --touch-sm: 44px;
+
+  /* Border Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* Elevation & Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 20px -4px rgba(15, 23, 42, 0.1), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 18px 36px -8px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  --shadow-fab: 0 8px 24px rgba(37, 99, 235, 0.36);
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.32);
+
+  /* Layout Dimensions & Safe Areas */
+  --header-height: 60px;
+  --bottom-nav-height: 68px;
+  --container-max: 960px;
+  --container-narrow: 720px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --duration-slow: 320ms;
+
+  /* Z-Index Layers */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-header: 40;
+  --z-bottom-nav: 50;
+  --z-fab: 55;
+  --z-banner: 60;
+  --z-overlay: 80;
+  --z-modal: 90;
+  --z-toast: 100;
+}
+
+/* ==========================================================================
+   Dark Mode Theme Tokens
+   ========================================================================== */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b1120;
+  --bg-surface: #131c31;
+  --bg-surface-subtle: #18233a;
+  --bg-surface-hover: #1e2c48;
+  --bg-elevated: #19243d;
+  --bg-overlay: rgba(2, 6, 23, 0.76);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-inverse: #ffffff;
+
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.3);
+  --border-focus: #60a5fa;
+
+  --accent-primary: #3b82f6;
+  --accent-primary-hover: #2563eb;
+  --accent-primary-active: #1d4ed8;
+  --accent-primary-soft: rgba(59, 130, 246, 0.16);
+  --accent-primary-soft-border: rgba(96, 165, 250, 0.35);
+  --accent-primary-text: #93c5fd;
+
+  --color-success: #34d399;
+  --color-success-solid: #10b981;
+  --color-success-soft: rgba(16, 185, 129, 0.15);
+  --color-success-border: rgba(52, 211, 153, 0.32);
+
+  --color-warning: #fbbf24;
+  --color-warning-solid: #f59e0b;
+  --color-warning-soft: rgba(245, 158, 11, 0.16);
+  --color-warning-border: rgba(251, 191, 36, 0.32);
+
+  --color-danger: #f87171;
+  --color-danger-hover: #ef4444;
+  --color-danger-soft: rgba(239, 68, 68, 0.16);
+  --color-danger-border: rgba(248, 113, 113, 0.34);
+
+  --color-favorite: #fbbf24;
+
+  /* Category Pills (Dark) */
+  --cat-kraft-bg: rgba(59, 130, 246, 0.18);
+  --cat-kraft-fg: #93c5fd;
+  --cat-hiit-bg: rgba(249, 115, 22, 0.18);
+  --cat-hiit-fg: #fdba74;
+  --cat-ausdauer-bg: rgba(6, 182, 212, 0.18);
+  --cat-ausdauer-fg: #67e8f9;
+  --cat-mobility-bg: rgba(16, 185, 129, 0.18);
+  --cat-mobility-fg: #6ee7b7;
+  --cat-ganzkoerper-bg: rgba(139, 92, 246, 0.2);
+  --cat-ganzkoerper-fg: #c4b5fd;
+  --cat-core-bg: rgba(236, 72, 153, 0.18);
+  --cat-core-fg: #f9a8d4;
+  --cat-sonstiges-bg: rgba(148, 163, 184, 0.16);
+  --cat-sonstiges-fg: #cbd5e1;
+
+  /* Difficulty Badges (Dark) */
+  --diff-leicht-bg: rgba(16, 185, 129, 0.18);
+  --diff-leicht-fg: #6ee7b7;
+  --diff-mittel-bg: rgba(245, 158, 11, 0.18);
+  --diff-mittel-fg: #fcd34d;
+  --diff-intensiv-bg: rgba(239, 68, 68, 0.18);
+  --diff-intensiv-fg: #fca5a5;
+
+  /* Player Auto-Flow Phase Tokens (Dark Mode, WCAG AA/AAA) */
+  --phase-prep-accent: #2563eb;
+  --phase-prep-on-accent: #ffffff;
+  --phase-prep-soft: rgba(59, 130, 246, 0.16);
+  --phase-prep-border: rgba(96, 165, 250, 0.72);
+  --phase-prep-fg: #93c5fd;
+
+  --phase-work-accent: #10b981;
+  --phase-work-on-accent: #022c22;
+  --phase-work-soft: rgba(16, 185, 129, 0.16);
+  --phase-work-border: rgba(52, 211, 153, 0.78);
+  --phase-work-fg: #6ee7b7;
+
+  --phase-rest-accent: #f59e0b;
+  --phase-rest-on-accent: #1c1917;
+  --phase-rest-soft: rgba(245, 158, 11, 0.16);
+  --phase-rest-border: rgba(251, 191, 36, 0.78);
+  --phase-rest-fg: #fcd34d;
+
+  --phase-paused-accent: #475569;
+  --phase-paused-on-accent: #ffffff;
+  --phase-paused-soft: rgba(148, 163, 184, 0.14);
+  --phase-paused-border: rgba(148, 163, 184, 0.45);
+  --phase-paused-fg: #cbd5e1;
+
+  --skeleton-base: #1e293b;
+  --skeleton-highlight: #28354d;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 24px -4px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 40px -8px rgba(0, 0, 0, 0.56);
+  --shadow-fab: 0 8px 24px rgba(37, 99, 235, 0.45);
+  --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.42);
+}

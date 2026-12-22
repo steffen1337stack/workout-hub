@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" role="img" aria-label="WorkoutHub App Icon">
+  <defs>
+    <linearGradient id="bg-grad-192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E40AF"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="bolt-grad-192" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg-grad-192)"/>
+  <!-- Subtle inner highlight ring -->
+  <rect x="6" y="6" width="180" height="180" rx="39" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"/>
+  <!-- Dumbbell icon -->
+  <g fill="#FFFFFF">
+    <!-- Left outer weight -->
+    <rect x="28" y="72" width="14" height="48" rx="7"/>
+    <!-- Left inner weight -->
+    <rect x="46" y="58" width="16" height="76" rx="8"/>
+    <!-- Center bar -->
+    <rect x="60" y="88" width="72" height="16" rx="6"/>
+    <!-- Right inner weight -->
+    <rect x="130" y="58" width="16" height="76" rx="8"/>
+    <!-- Right outer weight -->
+    <rect x="150" y="72" width="14" height="48" rx="7"/>
+  </g>
+  <!-- Energetic spark / bolt badge -->
+  <circle cx="144" cy="48" r="22" fill="#0F172A" fill-opacity="0.28"/>
+  <path d="M148 33L135 50h9l-3 15 15-18h-9l1-14z" fill="url(#bolt-grad-192)"/>
+</svg>

@@ -1,0 +1,270 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  DEFAULT_PLAYER_TIMING,
+  TabataFlowEngine,
+  formatTimingSummary,
+  normalizePlayerTiming,
+  resolveExerciseDurations,
+} from '../js/player-flow.js';
+import { MemoryStorage, WorkoutStore } from '../js/store.js';
+
+function makeSampleWorkout() {
+  return {
+    id: 'w-test',
+    title: 'Tabata Mix Test',
+    exercises: [
+      { id: 'ex-1', name: 'Kniebeugen', mode: 'reps', sets: 2, target: 15, restSec: 40 },
+      { id: 'ex-2', name: 'Plank', mode: 'time', sets: 2, target: 30, restSec: 15 },
+    ],
+  };
+}
+
+test('resolveExerciseDurations handles exercise preset vs Tabata presets & custom', () => {
+  const repsEx = { name: 'Liegestütze', mode: 'reps', sets: 3, target: 12, restSec: 45 };
+  const repsNoRest = { name: 'Crunches', mode: 'reps', sets: 3, target: 20, restSec: 0 };
+  const timeEx = { name: 'Plank', mode: 'time', sets: 3, target: 60, restSec: 20 };
+
+  // Preset: 'exercise'
+  assert.deepEqual(
+    resolveExerciseDurations(timeEx, { preset: 'exercise', workSec: 45, restSec: 15 }),
+    { workSec: 60, restSec: 20 }
+  );
+  assert.deepEqual(
+    resolveExerciseDurations(repsEx, { preset: 'exercise', workSec: 45, restSec: 15 }),
+    { workSec: 45, restSec: 45 }
+  );
+  assert.deepEqual(
+    resolveExerciseDurations(repsNoRest, { preset: 'exercise', workSec: 45, restSec: 15 }),
+    { workSec: 45, restSec: 15 }
+  );
+
+  // Preset: '30-15' overrides all exercises uniformly
+  assert.deepEqual(
+    resolveExerciseDurations(timeEx, { preset: '30-15' }),
+    { workSec: 30, restSec: 15 }
+  );
+  assert.deepEqual(
+    resolveExerciseDurations(repsEx, { preset: '30-15' }),
+    { workSec: 30, restSec: 15 }
+  );
+
+  // Preset: 'custom' overrides uniformly with user workSec/restSec
+  assert.deepEqual(
+    resolveExerciseDurations(timeEx, { preset: 'custom', workSec: 50, restSec: 25 }),
+    { workSec: 50, restSec: 25 }
+  );
+
+  assert.equal(formatTimingSummary({ preset: 'exercise' }), 'Timing: Übungszeit');
+  assert.equal(formatTimingSummary({ preset: '45-15' }), 'Timing: 45s / 15s');
+  assert.equal(formatTimingSummary({ preset: 'custom', workSec: 50, restSec: 20 }), 'Timing: 50s / 20s');
+});
+
+test('TabataFlowEngine runs full workout automatically top-to-bottom across sets & exercises without manual clicks', () => {
+  const workout = makeSampleWorkout();
+  const engine = new TabataFlowEngine(workout, {
+    ...DEFAULT_PLAYER_TIMING,
+    preset: 'exercise',
+    workSec: 45,
+    restSec: 15,
+    prepSec: 5,
+  });
+
+  // 1) Start -> Prep (5s) previewing Exercise 1
+  const s0 = engine.start();
+  assert.equal(s0.phase, 'prep');
+  assert.equal(s0.durationSec, 5);
+  assert.equal(engine.exIndex, 0);
+  assert.equal(engine.setIndex, 0);
+  assert.equal(engine.getUpNextInfo().label, 'Gleich startet');
+  assert.equal(engine.getUpNextInfo().name, 'Kniebeugen');
+
+  // 2) Prep done -> Ex 1, Set 1 Work (45s for reps exercise)
+  const s1 = engine.completeCurrentPhase();
+  assert.equal(s1.phase, 'work');
+  assert.equal(s1.durationSec, 45);
+  assert.equal(engine.exIndex, 0);
+  assert.equal(engine.setIndex, 0);
+
+  // 3) Ex 1, Set 1 done -> Rest (40s from exercise) previewing Ex 1 Set 2
+  const s2 = engine.completeCurrentPhase();
+  assert.equal(s2.phase, 'rest');
+  assert.equal(s2.durationSec, 40);
+  assert.equal(engine.completedSets[0][0], true);
+  assert.equal(engine.nextExIndex, 0);
+  assert.equal(engine.nextSetIndex, 1);
+  assert.match(engine.getUpNextInfo().name, /Kniebeugen.*Satz 2/);
+
+  // 4) Rest done -> Ex 1, Set 2 Work (45s)
+  const s3 = engine.completeCurrentPhase();
+  assert.equal(s3.phase, 'work');
+  assert.equal(s3.durationSec, 45);
+  assert.equal(engine.exIndex, 0);
+  assert.equal(engine.setIndex, 1);
+
+  // 5) Ex 1, Set 2 done -> Rest (40s) previewing Exercise 2 (Plank)
+  const s4 = engine.completeCurrentPhase();
+  assert.equal(s4.phase, 'rest');
+  assert.equal(s4.durationSec, 40);
+  assert.equal(engine.completedSets[0][1], true);
+  assert.equal(engine.nextExIndex, 1);
+  assert.equal(engine.nextSetIndex, 0);
+  assert.equal(engine.getUpNextInfo().name, 'Plank');
+
+  // 6) Rest done -> automatically switches to Exercise 2, Set 1 Work (30s from Plank)
+  const s5 = engine.completeCurrentPhase();
+  assert.equal(s5.phase, 'work');
+  assert.equal(s5.durationSec, 30);
+  assert.equal(engine.exIndex, 1);
+  assert.equal(engine.setIndex, 0);
+
+  // 7) Ex 2, Set 1 done -> Rest (15s from Plank)
+  const s6 = engine.completeCurrentPhase();
+  assert.equal(s6.phase, 'rest');
+  assert.equal(s6.durationSec, 15);
+  assert.equal(engine.completedSets[1][0], true);
+  assert.equal(engine.nextExIndex, 1);
+  assert.equal(engine.nextSetIndex, 1);
+
+  // 8) Rest done -> Ex 2, Set 2 Work (30s)
+  const s7 = engine.completeCurrentPhase();
+  assert.equal(s7.phase, 'work');
+  assert.equal(s7.durationSec, 30);
+  assert.equal(engine.exIndex, 1);
+  assert.equal(engine.setIndex, 1);
+  assert.equal(engine.getUpNextInfo().isFinish, true);
+
+  // 9) Last set done -> automatically completes workout (no trailing rest!)
+  const s8 = engine.completeCurrentPhase();
+  assert.equal(s8.phase, 'complete');
+  assert.equal(s8.completed, true);
+  assert.equal(engine.completedSets[1][1], true);
+  assert.deepEqual(engine.getProgress(), {
+    setsDone: 4,
+    setsTotal: 4,
+    exercisesDone: 2,
+    exercisesTotal: 2,
+    pct: 100,
+  });
+});
+
+test('TabataFlowEngine skips prep when prepSec === 0 and skips rest when restSec === 0', () => {
+  const workout = makeSampleWorkout();
+  const engine = new TabataFlowEngine(workout, {
+    autoFlow: true,
+    preset: 'custom',
+    workSec: 20,
+    restSec: 0,
+    prepSec: 0,
+  });
+
+  const startRes = engine.start();
+  assert.equal(startRes.phase, 'work');
+  assert.equal(startRes.durationSec, 20);
+  assert.equal(engine.exIndex, 0);
+  assert.equal(engine.setIndex, 0);
+
+  // Set 1 finishes -> directly jumps to Set 2 work without rest
+  const next1 = engine.completeCurrentPhase();
+  assert.equal(next1.phase, 'work');
+  assert.equal(next1.durationSec, 20);
+  assert.equal(engine.exIndex, 0);
+  assert.equal(engine.setIndex, 1);
+
+  // Set 2 finishes -> directly jumps to Exercise 2 Set 1 work without rest
+  const next2 = engine.completeCurrentPhase();
+  assert.equal(next2.phase, 'work');
+  assert.equal(next2.durationSec, 20);
+  assert.equal(engine.exIndex, 1);
+  assert.equal(engine.setIndex, 0);
+});
+
+test('TabataFlowEngine supports pause/resume, addRestSeconds, skipRest and early set tap', () => {
+  const workout = makeSampleWorkout();
+  const engine = new TabataFlowEngine(workout, {
+    autoFlow: true,
+    preset: '30-15',
+    prepSec: 5,
+  });
+
+  engine.start(); // prep
+  engine.pause();
+  assert.equal(engine.phase, 'paused');
+  assert.equal(engine.pausedFromPhase, 'prep');
+  engine.resume();
+  assert.equal(engine.phase, 'prep');
+  assert.equal(engine.pausedFromPhase, null);
+
+  engine.completeCurrentPhase(); // work (Ex 1 Set 1, 30s)
+  assert.equal(engine.phase, 'work');
+  assert.equal(engine.phaseDurationSec, 30);
+
+  // Tapping the current set finishes it early and enters rest (15s)
+  const tapRes = engine.handleSetTap(0);
+  assert.equal(tapRes.phase, 'rest');
+  assert.equal(tapRes.durationSec, 15);
+  assert.equal(engine.completedSets[0][0], true);
+
+  // Add +15s to rest
+  const addRes = engine.addRestSeconds(15);
+  assert.equal(addRes.added, 15);
+  assert.equal(engine.phaseDurationSec, 30);
+
+  // Pause during rest and skipRest -> jumps directly to Ex 1 Set 2 work
+  engine.pause();
+  assert.equal(engine.phase, 'paused');
+  assert.equal(engine.pausedFromPhase, 'rest');
+
+  const skipRes = engine.skipRest();
+  assert.equal(skipRes.phase, 'work');
+  assert.equal(skipRes.durationSec, 30);
+  assert.equal(engine.exIndex, 0);
+  assert.equal(engine.setIndex, 1);
+});
+
+test('TabataFlowEngine handles manual navigation, manual mode toggle and WorkoutStore timing persistence', () => {
+  const workout = makeSampleWorkout();
+  const engine = new TabataFlowEngine(workout, {
+    autoFlow: false,
+    preset: 'exercise',
+    prepSec: 5,
+  });
+
+  const startRes = engine.start();
+  assert.equal(startRes.phase, 'work');
+  assert.equal(startRes.durationSec, 0); // reps exercise in manual mode -> no forced countdown
+
+  // Manual next exercise switches to Plank (time exercise, 30s)
+  const nextRes = engine.goToNextExercise();
+  assert.equal(engine.exIndex, 1);
+  assert.equal(nextRes.durationSec, 30);
+
+  // Prev exercise returns to Kniebeugen
+  engine.goToPrevExercise();
+  assert.equal(engine.exIndex, 0);
+
+  // Next twice finishes workout
+  engine.goToNextExercise();
+  const finishRes = engine.goToNextExercise();
+  assert.equal(finishRes.phase, 'complete');
+  assert.equal(finishRes.completed, true);
+
+  // Persist playerTiming in WorkoutStore
+  const storage = new MemoryStorage();
+  const store1 = new WorkoutStore({ storage, seedDefaults: false });
+  store1.load();
+  assert.deepEqual(store1.getPlayerTiming(), normalizePlayerTiming(DEFAULT_PLAYER_TIMING));
+
+  store1.setPlayerTiming({ autoFlow: true, preset: '40-20', prepSec: 10 });
+
+  const store2 = new WorkoutStore({ storage, seedDefaults: false });
+  store2.load();
+  assert.deepEqual(store2.getPlayerTiming(), {
+    autoFlow: true,
+    preset: '40-20',
+    workSec: 40,
+    restSec: 20,
+    prepSec: 10,
+  });
+});

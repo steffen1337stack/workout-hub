@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="WorkoutHub App Icon">
+  <defs>
+    <linearGradient id="bg-grad-512" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="bolt-grad-512" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <filter id="soft-shadow-512" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0F172A" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg-grad-512)"/>
+  <rect x="16" y="16" width="480" height="480" rx="102" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="4"/>
+  <!-- Dumbbell -->
+  <g fill="#FFFFFF" filter="url(#soft-shadow-512)">
+    <rect x="74" y="192" width="38" height="128" rx="19"/>
+    <rect x="122" y="154" width="44" height="204" rx="22"/>
+    <rect x="162" y="234" width="188" height="44" rx="14"/>
+    <rect x="346" y="154" width="44" height="204" rx="22"/>
+    <rect x="400" y="192" width="38" height="128" rx="19"/>
+  </g>
+  <!-- Energy bolt badge -->
+  <circle cx="384" cy="128" r="56" fill="#0F172A" fill-opacity="0.26"/>
+  <path d="M394 88L359 134h24l-8 40 40-48h-24l3-38z" fill="url(#bolt-grad-512)"/>
+</svg>

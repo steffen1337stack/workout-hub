@@ -1,0 +1,13 @@
+{
+  "name": "workout-hub",
+  "version": "1.0.0",
+  "description": "WorkoutHub — Mobile-first Offline PWA zum Sammeln, Digitalisieren, Starten und Protokollieren deiner Workouts.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
