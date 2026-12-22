@@ -212,10 +212,30 @@ function updateOnlineBadge() {
 
 function initPwa() {
   if ('serviceWorker' in navigator) {
+    let reloadingForSw = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloadingForSw) return;
+      if (appState.activeView === 'player') return;
+      reloadingForSw = true;
+      window.location.reload();
+    });
+
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {
-        // Ignore registration issues in unsupported contexts
-      });
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+              reg.update().catch(() => {});
+            }
+          });
+        })
+        .catch(() => {
+          // Ignore registration issues in unsupported contexts
+        });
     });
   }
 

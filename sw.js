@@ -1,8 +1,9 @@
 /* ==========================================================================
-   WorkoutHub — Service Worker (Offline-First App Shell Caching)
+   WorkoutHub — Service Worker (Network-First + Instant Offline Fallback)
    ========================================================================== */
 
-const CACHE_NAME = 'workouthub-v6';
+const CACHE_NAME = 'workouthub-v7';
+const NETWORK_TIMEOUT_MS = 2500;
 
 const APP_ASSETS = [
   './',
@@ -25,9 +26,37 @@ const APP_ASSETS = [
   './js/utils.js',
 ];
 
+function fetchWithTimeout(request, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Network timeout')), timeoutMs);
+    fetch(request)
+      .then((response) => {
+        clearTimeout(timer);
+        resolve(response);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        APP_ASSETS.map((asset) =>
+          fetch(new Request(asset, { cache: 'reload' }))
+            .then((response) => {
+              if (response && response.ok) {
+                return cache.put(asset, response);
+              }
+              return null;
+            })
+            .catch(() => cache.add(asset).catch(() => null))
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -52,13 +81,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network first with cached index.html fallback
+  // Navigation requests: network-first (with timeout) and cached index.html fallback
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetchWithTimeout(new Request(request, { cache: 'no-cache' }), NETWORK_TIMEOUT_MS)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
+          if (response && response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
+          }
           return response;
         })
         .catch(() => caches.match('./index.html'))
@@ -66,20 +97,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: cache first, update in background (stale-while-revalidate)
+  // Static app assets: network-first with 2.5s timeout so online updates arrive immediately,
+  // while offline or weak Sportplatz signal falls back seamlessly to cached assets.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetchWithTimeout(new Request(request, { cache: 'no-cache' }), NETWORK_TIMEOUT_MS)
+      .then((response) => {
+        if (response && response.ok && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request))
   );
 });
