@@ -123,8 +123,8 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
 - **Phasen-Steuerung am Container `#view-player`:**
   - `data-phase="prep" | "work" | "rest" | "paused"` — steuert automatisch alle Farben (Fokus-Karten-Rand, Phasen-Badge, Timer-Box, Fortschrittsbalken, prominente `Als Nächstes`-Karte bei `rest`/`prep`, zentraler CTA-Button):
     - `prep`: Blau — „MACH DICH BEREIT“ (Vorlauf-Countdown vor Start, Standard `5s`)
-    - `work`: Emerald-Grün — „LOS! · ÜBUNG“ (aktive Belastungsphase)
-    - `rest`: Amber/Orange — „PAUSE“ (Pausen-Countdown + prominente Vorschau „Als Nächstes“)
+    - `work`: Rot — „LOS! · ÜBUNG“ (aktive Belastungsphase)
+    - `rest`: Grün — „PAUSE“ (Pausen-Countdown + prominente Vorschau „Als Nächstes“)
     - `paused`: Slate (gestrichelter Rahmen) — „PAUSIERT“
   - `data-autoflow="true" | "false"` — kennzeichnet, ob der automatische Tabata-Durchlauf aktiv ist (Standard: `"true"`).
 - **Header:** `#btn-player-exit`, `#player-workout-title`, `#player-total-timer`, `#btn-player-audio` (`aria-pressed="true|false"`)
@@ -148,6 +148,10 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
 - **Vorschau „Als Nächstes“ (`#player-up-next`):**
   - `#player-up-next-label` (`"Als Nächstes"` / `"Gleich startet"`), `#player-next-name`, `#player-next-target`
   - Wird durch CSS bei `data-phase="rest"` und `data-phase="prep"` automatisch groß & farblich hervorgehoben.
+- **Weitere Übungen (`#player-queue-section`, direkt unter `#player-up-next`):**
+  - Kopfzeile mit Titel „Weitere Übungen“ und Zähler-Badge `#player-queue-count` (z. B. `Noch 5 Übungen` / `Noch 1 Übung` / `Letzte Übung`)
+  - Geordnete Liste `#player-queue-list` (`<ol>`) für alle verbleibenden Übungen ab `currentExerciseIndex + 1` bis zum Ende des Workouts (Klick auf `[data-action="jump-exercise"]` springt zur jeweiligen `data-exercise-index`-Übung; unmittelbar nächste Übung erhält `.is-next`)
+  - Endspurt-Hinweis `#player-queue-empty` (`hidden = false`, wenn keine weiteren Übungen mehr folgen, sonst `hidden = true`; `#player-queue-list` entsprechend `hidden = true` oder leer)
 - **Bottom-Steuerung (`.player-controls`):**
   - Links (Nebenaktion): `#btn-player-prev` (`← Zurück`)
   - Mitte (Haupt-CTA): `#btn-player-pause` (`Start` / `Pause` / `Weiter`, `aria-pressed="false|true"`)
@@ -290,6 +294,25 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
 </button>
 ```
 *(Zustände: offen = nur `.set-pill` + `aria-pressed="false"`; aktuell laufender Satz im Auto-Ablauf = `.set-pill.is-current` + `aria-pressed="false"`; erledigter Satz = `.set-pill.is-done` + `aria-pressed="true"`. Bei `mode === "time"` z. B. `45 Sek.`.)*
+
+### 5.4b Player-Queue-Item (in `#player-queue-list`)
+```html
+<li class="player-queue-list__entry">
+  <button
+    type="button"
+    class="player-queue-item is-next"
+    data-action="jump-exercise"
+    data-exercise-index="2">
+    <span class="player-queue-item__num tabular-nums">3</span>
+    <span class="player-queue-item__body">
+      <span class="player-queue-item__name">Ausfallschritte im Wechsel</span>
+      <span class="player-queue-item__note">8 pro Bein, sauberer Stand</span>
+    </span>
+    <span class="player-queue-item__meta tabular-nums">3 × 16 Wdh.</span>
+  </button>
+</li>
+```
+*(Hinweise: `.is-next` nur am ersten verbleibenden Item (`exerciseIndex === currentExerciseIndex + 1`); `.player-queue-item__note` weglassen wenn keine Notiz vorhanden. Bei `mode === "time"` bzw. aktivem Tabata-Preset in `.player-queue-item__meta` z. B. `45 Sek.` oder `3 × 45 Sek.` anzeigen.)*
 
 ### 5.5 Import-Preview-Exercise (in `#import-preview-exercises`) & File-Card (in `#import-files-list`)
 **Text-Vorschau-Zeile:**

@@ -382,6 +382,38 @@ export class TabataFlowEngine {
     return { phase: 'complete', durationSec: 0, event: 'workout-complete', completed: true };
   }
 
+  /**
+   * Jump directly to any exercise index (0 <= targetIndex < exercises.length).
+   * Selects the first uncompleted set (or set 0), cancels any active rest,
+   * and enters 'work' (or preserves 'paused' with pausedFromPhase = 'work').
+   */
+  jumpToExercise(targetIndex) {
+    const idx = Number(targetIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= this.exercises.length) {
+      return { phase: this.phase, durationSec: 0, event: 'noop', completed: false };
+    }
+
+    const wasPaused = this.phase === 'paused';
+    const flags = this.completedSets[idx] || [];
+    const firstUndone = flags.findIndex((d) => !d);
+    const targetSet = firstUndone >= 0 ? firstUndone : 0;
+
+    const res = this._enterWork(idx, targetSet);
+    if (wasPaused) {
+      this.pausedFromPhase = 'work';
+      this.phase = 'paused';
+      return {
+        phase: 'paused',
+        pausedFromPhase: 'work',
+        durationSec: res.durationSec,
+        event: 'jump-paused',
+        completed: false,
+      };
+    }
+
+    return res;
+  }
+
   updateTiming(partialTiming = {}) {
     const prevAutoFlow = this.timing.autoFlow;
     const merged = { ...this.timing, ...partialTiming };

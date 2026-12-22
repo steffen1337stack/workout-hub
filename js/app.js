@@ -970,7 +970,11 @@ function applyPlayerTransition(transition, { skipAudio = false } = {}) {
 
   // Start or reset countdown timer based on mode & phase
   if (engine.phase === 'paused') {
-    phaseTimer.pause();
+    if (transition.event === 'jump-paused') {
+      phaseTimer.reset(transition.durationSec || 0);
+    } else {
+      phaseTimer.pause();
+    }
   } else if (engine.timing.autoFlow && transition.durationSec > 0) {
     phaseTimer.start(transition.durationSec);
   } else if (!engine.timing.autoFlow && engine.phase === 'rest' && transition.durationSec > 0) {
@@ -1143,6 +1147,9 @@ function renderPlayerState() {
   $('player-next-name').textContent = upNext.name;
   $('player-next-target').textContent = upNext.target;
 
+  // Upcoming Exercises Queue ("Weitere Übungen")
+  renderPlayerQueue(engine);
+
   // Bottom Control Dock
   $('btn-player-prev').disabled = engine.exIndex === 0;
 
@@ -1158,6 +1165,70 @@ function renderPlayerState() {
   );
 
   renderPlayerProgressUi();
+}
+
+function formatQueueExerciseMeta(exercise, timing) {
+  const sets = Math.max(1, Number(exercise.sets) || 1);
+  if (timing.preset !== 'exercise') {
+    const { workSec } = resolveExerciseDurations(exercise, timing);
+    return sets > 1 ? `${sets} × ${workSec} Sek.` : `${workSec} Sek.`;
+  }
+  if (exercise.mode === 'time') {
+    return sets > 1 ? `${sets} × ${exercise.target} Sek.` : `${exercise.target} Sek.`;
+  }
+  return sets > 1 ? `${sets} × ${exercise.target} Wdh.` : `${exercise.target} Wdh.`;
+}
+
+function renderPlayerQueue(engine) {
+  const countEl = $('player-queue-count');
+  const listEl = $('player-queue-list');
+  const emptyEl = $('player-queue-empty');
+  if (!countEl || !listEl || !emptyEl) return;
+
+  const startIdx = engine.exIndex + 1;
+  const remainingCount = Math.max(0, engine.exercises.length - startIdx);
+
+  if (remainingCount === 0) {
+    countEl.textContent = 'Letzte Übung';
+    listEl.innerHTML = '';
+    listEl.hidden = true;
+    emptyEl.hidden = false;
+    return;
+  }
+
+  countEl.textContent =
+    remainingCount === 1 ? 'Noch 1 Übung' : `Noch ${remainingCount} Übungen`;
+  emptyEl.hidden = true;
+  listEl.hidden = false;
+
+  const htmlParts = [];
+  for (let idx = startIdx; idx < engine.exercises.length; idx += 1) {
+    const ex = engine.exercises[idx];
+    const isNext = idx === startIdx;
+    const meta = formatQueueExerciseMeta(ex, engine.timing);
+    const noteHtml = ex.note
+      ? `<span class="player-queue-item__note">${escapeHtml(ex.note)}</span>`
+      : '';
+
+    htmlParts.push(`
+      <li class="player-queue-list__entry">
+        <button
+          type="button"
+          class="player-queue-item${isNext ? ' is-next' : ''}"
+          data-action="jump-exercise"
+          data-exercise-index="${idx}">
+          <span class="player-queue-item__num tabular-nums">${idx + 1}</span>
+          <span class="player-queue-item__body">
+            <span class="player-queue-item__name">${escapeHtml(ex.name)}</span>
+            ${noteHtml}
+          </span>
+          <span class="player-queue-item__meta tabular-nums">${escapeHtml(meta)}</span>
+        </button>
+      </li>
+    `);
+  }
+
+  listEl.innerHTML = htmlParts.join('');
 }
 
 function togglePlayerGlobalPause() {
@@ -2005,6 +2076,18 @@ function bindPlayerEvents() {
     if (!engine || !ex || ex.mode !== 'time' || engine.timing.autoFlow) return;
     phaseTimer.reset(ex.target);
     renderPlayerState();
+  });
+
+  // Upcoming Exercises Queue: jump directly to clicked exercise
+  $('player-queue-list')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action="jump-exercise"]');
+    if (!btn || !playerState.engine) return;
+    const idx = Number.parseInt(btn.dataset.exerciseIndex, 10);
+    const transition = playerState.engine.jumpToExercise(idx);
+    if (transition.event !== 'noop') {
+      applyPlayerTransition(transition);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   });
 
   // Bottom Control Dock: Prev / Pause-Weiter / Skip-Finish

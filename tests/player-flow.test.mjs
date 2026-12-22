@@ -268,3 +268,74 @@ test('TabataFlowEngine handles manual navigation, manual mode toggle and Workout
     prepSec: 10,
   });
 });
+
+test('TabataFlowEngine.jumpToExercise works cleanly during work, rest, paused and invalid indices', () => {
+  const workout = {
+    id: 'w-jump',
+    title: 'Jump Test',
+    exercises: [
+      { id: 'ex-1', name: 'Kniebeugen', mode: 'reps', sets: 2, target: 15, restSec: 30 },
+      { id: 'ex-2', name: 'Liegestütze', mode: 'reps', sets: 2, target: 12, restSec: 30 },
+      { id: 'ex-3', name: 'Plank', mode: 'time', sets: 2, target: 45, restSec: 20 },
+    ],
+  };
+
+  const engine = new TabataFlowEngine(workout, {
+    autoFlow: true,
+    preset: 'exercise',
+    workSec: 40,
+    restSec: 15,
+    prepSec: 0,
+  });
+
+  engine.start(); // Ex 0 Set 0 work (40s)
+  assert.equal(engine.phase, 'work');
+  assert.equal(engine.exIndex, 0);
+
+  // Invalid index -> noop
+  assert.equal(engine.jumpToExercise(-1).event, 'noop');
+  assert.equal(engine.jumpToExercise(3).event, 'noop');
+  assert.equal(engine.jumpToExercise(1.5).event, 'noop');
+
+  // 1) Jump during 'work' directly to Exercise 2 (Plank, 45s)
+  const j1 = engine.jumpToExercise(2);
+  assert.equal(j1.phase, 'work');
+  assert.equal(j1.event, 'work-start');
+  assert.equal(j1.durationSec, 45);
+  assert.equal(engine.exIndex, 2);
+  assert.equal(engine.setIndex, 0);
+
+  // Complete Ex 2 Set 0 -> enters 'rest' (20s)
+  const restRes = engine.completeCurrentPhase();
+  assert.equal(restRes.phase, 'rest');
+  assert.equal(engine.completedSets[2][0], true);
+
+  // 2) Jump during 'rest' to Exercise 1 -> cancels rest and enters work (40s)
+  const j2 = engine.jumpToExercise(1);
+  assert.equal(j2.phase, 'work');
+  assert.equal(j2.durationSec, 40);
+  assert.equal(engine.exIndex, 1);
+  assert.equal(engine.setIndex, 0);
+  assert.equal(engine.nextExIndex, null);
+  assert.equal(engine.nextSetIndex, null);
+
+  // 3) Pause and jump back to Exercise 2 (where Set 0 is already done) -> stays paused, selects Set 1!
+  engine.pause();
+  assert.equal(engine.phase, 'paused');
+
+  const j3 = engine.jumpToExercise(2);
+  assert.equal(j3.phase, 'paused');
+  assert.equal(j3.pausedFromPhase, 'work');
+  assert.equal(j3.event, 'jump-paused');
+  assert.equal(j3.durationSec, 45);
+  assert.equal(engine.exIndex, 2);
+  assert.equal(engine.setIndex, 1);
+  assert.equal(engine.phase, 'paused');
+  assert.equal(engine.pausedFromPhase, 'work');
+
+  // Resuming enters 'work' on Ex 2 Set 1
+  const resumed = engine.resume();
+  assert.equal(resumed.phase, 'work');
+  assert.equal(engine.phase, 'work');
+});
+

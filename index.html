@@ -568,6 +568,20 @@
               </div>
               <span id="player-next-target" class="player-up-next__target tabular-nums"></span>
             </div>
+
+            <!-- Upcoming Exercises Queue (all remaining exercises in this workout) -->
+            <section id="player-queue-section" class="player-queue" aria-labelledby="player-queue-heading">
+              <div class="player-queue__head">
+                <h3 id="player-queue-heading" class="player-queue__title">Weitere Übungen</h3>
+                <span id="player-queue-count" class="badge badge--neutral tabular-nums">Noch 0 Übungen</span>
+              </div>
+
+              <ol id="player-queue-list" class="player-queue-list"></ol>
+
+              <p id="player-queue-empty" class="player-queue__empty" hidden>
+                Letzte Übung – Endspurt!
+              </p>
+            </section>
           </div>
 
           <!-- Simplified Bottom Player Control Dock (Central Start/Pause/Weiter CTA) -->
