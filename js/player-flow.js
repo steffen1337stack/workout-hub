@@ -1,10 +1,12 @@
 /* ==========================================================================
-   WorkoutHub — Tabata Auto-Flow State Machine & Timing Engine
+   WorkoutHub — Tabata Auto-Flow & Multi-Block (AMRAP + HIIT) State Machine
    ========================================================================== */
 
 import {
   formatExercisePrescription,
   formatExerciseTargetUnit,
+  getWorkoutBlocks,
+  hasStructuredBlocks,
 } from './models.js';
 import { clamp } from './utils.js';
 
@@ -54,7 +56,7 @@ export function normalizePlayerTiming(input = {}) {
 }
 
 /**
- * Resolve work and rest durations in seconds for a given exercise & timing config.
+ * Resolve work and rest durations in seconds for a single flat exercise & timing config.
  * - preset === 'exercise':
  *   - mode === 'time': uses exact ex.target (work) & ex.restSec (rest)
  *   - mode === 'reps': uses timing.workSec (work) & (ex.restSec > 0 ? ex.restSec : timing.restSec)
@@ -77,11 +79,48 @@ export function resolveExerciseDurations(exercise, rawTiming = DEFAULT_PLAYER_TI
     return { workSec: exWork, restSec: exRest };
   }
 
-  const exRestRaw = exercise && Number.isFinite(Number(exercise.restSec)) ? Math.round(Number(exercise.restSec)) : 0;
+  const exRestRaw =
+    exercise && Number.isFinite(Number(exercise.restSec)) ? Math.round(Number(exercise.restSec)) : 0;
   return {
     workSec: timing.workSec,
     restSec: exRestRaw > 0 ? exRestRaw : timing.restSec,
   };
+}
+
+/**
+ * Resolve work and rest durations for a structured step (AMRAP or HIIT).
+ * - AMRAP steps ALWAYS keep their AMRAP duration (durationMin * 60) even if a global HIIT preset is active.
+ * - HIIT steps respect global preset override (preset !== 'exercise'); otherwise use block.workSec/restSec
+ *   if block.workSec > 0, or individual exercise durations if block.workSec === 0.
+ */
+export function resolveStepDurations(step, rawTiming = DEFAULT_PLAYER_TIMING) {
+  const timing = normalizePlayerTiming(rawTiming);
+  if (!step) {
+    return { workSec: timing.workSec, restSec: timing.restSec };
+  }
+
+  if (step.kind === 'amrap') {
+    return {
+      workSec: Math.max(60, Math.round((Number(step.durationMin) || 10) * 60)),
+      restSec: Math.max(0, Math.round(Number(step.restAfterBlockSec) || 0)),
+    };
+  }
+
+  if (timing.preset !== 'exercise') {
+    return {
+      workSec: timing.workSec,
+      restSec: timing.restSec,
+    };
+  }
+
+  if (step.blockWorkSec > 0) {
+    return {
+      workSec: step.blockWorkSec,
+      restSec: Math.max(0, Number(step.blockRestSec) || 0),
+    };
+  }
+
+  return resolveExerciseDurations(step.exercise, timing);
 }
 
 export function formatTimingSummary(rawTiming = DEFAULT_PLAYER_TIMING) {
@@ -92,26 +131,162 @@ export function formatTimingSummary(rawTiming = DEFAULT_PLAYER_TIMING) {
   return `Timing: ${timing.workSec}s / ${timing.restSec}s`;
 }
 
+function buildBlockMetaLabel(block, timing) {
+  if (block.type === 'amrap') {
+    return `${block.durationMin} Min. AMRAP`;
+  }
+  const roundsPart = block.rounds > 1 ? ` · ${block.rounds} Runden` : '';
+  if (timing.preset !== 'exercise') {
+    return `${timing.workSec}s / ${timing.restSec}s${roundsPart}`;
+  }
+  if (block.workSec > 0) {
+    return `${block.workSec}s / ${block.restSec}s${roundsPart}`;
+  }
+  return `${block.exercises.length} Übungen${roundsPart}`;
+}
+
 export class TabataFlowEngine {
   constructor(workout, initialTiming = DEFAULT_PLAYER_TIMING) {
     this.workout = workout;
-    this.exercises = Array.isArray(workout?.exercises) ? workout.exercises : [];
     this.timing = normalizePlayerTiming(initialTiming);
+    this.blocks = getWorkoutBlocks(workout);
+    this.isMultiBlock = hasStructuredBlocks(workout);
+    this.steps = this._buildSteps(this.blocks);
+    // Backwards-compatible alias used by flat callers/tests
+    this.exercises = this.steps.map((s) => s.exercise);
 
     this.phase = 'prep';
     this.pausedFromPhase = null;
-    this.exIndex = 0;
+    this.exIndex = 0; // synchronized with current stepIndex
     this.setIndex = 0;
     this.nextExIndex = null;
     this.nextSetIndex = null;
     this.phaseDurationSec = 0;
-    this.completedSets = this.exercises.map((ex) =>
-      Array.from({ length: Math.max(1, Number(ex.sets) || 1) }, () => false)
+    this.completedSets = this.steps.map((step) =>
+      Array.from({ length: Math.max(1, step.setsCount) }, () => false)
     );
   }
 
+  _buildSteps(blocks) {
+    const steps = [];
+    let stepIndex = 0;
+
+    for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+      const block = blocks[blockIndex];
+      const blockExercises = Array.isArray(block.exercises) ? block.exercises : [];
+
+      if (block.type === 'amrap') {
+        const placeholderEx = blockExercises[0] || {
+          id: block.id,
+          name: block.title,
+          mode: 'time',
+          sets: 1,
+          target: block.durationMin * 60,
+          restSec: block.restAfterBlockSec,
+          note: '',
+        };
+        steps.push({
+          stepIndex,
+          kind: 'amrap',
+          blockIndex,
+          blockType: 'amrap',
+          blockTitle: block.title,
+          durationMin: block.durationMin,
+          restAfterBlockSec: block.restAfterBlockSec,
+          amrapExercises: blockExercises,
+          amrapRounds: 0,
+          exercise: placeholderEx,
+          exerciseIndexInBlock: 0,
+          exercisesInBlock: blockExercises.length,
+          setsCount: 1,
+          blockWorkSec: block.durationMin * 60,
+          blockRestSec: block.restAfterBlockSec,
+          roundNumber: 1,
+          roundsTotal: 1,
+        });
+        stepIndex += 1;
+        continue;
+      }
+
+      // HIIT / standard block
+      const rounds = Math.max(1, Number(block.rounds) || 1);
+      if (rounds > 1) {
+        for (let r = 1; r <= rounds; r += 1) {
+          for (let exInBlock = 0; exInBlock < blockExercises.length; exInBlock += 1) {
+            const ex = blockExercises[exInBlock];
+            steps.push({
+              stepIndex,
+              kind: 'hiit',
+              blockIndex,
+              blockType: 'hiit',
+              blockTitle: block.title,
+              durationMin: 0,
+              restAfterBlockSec: block.restAfterBlockSec,
+              amrapExercises: [],
+              amrapRounds: 0,
+              exercise: ex,
+              exerciseIndexInBlock: exInBlock,
+              exercisesInBlock: blockExercises.length,
+              setsCount: 1,
+              blockWorkSec: Math.max(0, Number(block.workSec) || 0),
+              blockRestSec: Math.max(0, Number(block.restSec) || 0),
+              roundNumber: r,
+              roundsTotal: rounds,
+            });
+            stepIndex += 1;
+          }
+        }
+      } else {
+        for (let exInBlock = 0; exInBlock < blockExercises.length; exInBlock += 1) {
+          const ex = blockExercises[exInBlock];
+          steps.push({
+            stepIndex,
+            kind: 'hiit',
+            blockIndex,
+            blockType: 'hiit',
+            blockTitle: block.title,
+            durationMin: 0,
+            restAfterBlockSec: block.restAfterBlockSec,
+            amrapExercises: [],
+            amrapRounds: 0,
+            exercise: ex,
+            exerciseIndexInBlock: exInBlock,
+            exercisesInBlock: blockExercises.length,
+            setsCount: Math.max(1, Number(ex.sets) || 1),
+            blockWorkSec: Math.max(0, Number(block.workSec) || 0),
+            blockRestSec: Math.max(0, Number(block.restSec) || 0),
+            roundNumber: 1,
+            roundsTotal: 1,
+          });
+          stepIndex += 1;
+        }
+      }
+    }
+
+    return steps;
+  }
+
+  get stepIndex() {
+    return this.exIndex;
+  }
+
+  getCurrentStep() {
+    return this.steps[this.exIndex] || null;
+  }
+
+  getCurrentBlock() {
+    const step = this.getCurrentStep();
+    return step ? this.blocks[step.blockIndex] || null : null;
+  }
+
+  getCurrentBlockType() {
+    const step = this.getCurrentStep();
+    return step ? step.blockType : 'hiit';
+  }
+
   getCurrentExercise() {
-    return this.exercises[this.exIndex] || null;
+    const step = this.getCurrentStep();
+    return step ? step.exercise : null;
   }
 
   getEffectivePhase() {
@@ -119,7 +294,15 @@ export class TabataFlowEngine {
   }
 
   getCurrentDurations() {
-    return resolveExerciseDurations(this.getCurrentExercise(), this.timing);
+    return resolveStepDurations(this.getCurrentStep(), this.timing);
+  }
+
+  _getTransitionRestSec(fromStep, nextStep) {
+    if (!fromStep) return 0;
+    if (nextStep && nextStep.blockIndex !== fromStep.blockIndex) {
+      return Math.max(0, Math.round(Number(fromStep.restAfterBlockSec) || 0));
+    }
+    return resolveStepDurations(fromStep, this.timing).restSec;
   }
 
   start() {
@@ -128,20 +311,29 @@ export class TabataFlowEngine {
     this.nextExIndex = null;
     this.nextSetIndex = null;
     this.pausedFromPhase = null;
-    this.completedSets = this.exercises.map((ex) =>
-      Array.from({ length: Math.max(1, Number(ex.sets) || 1) }, () => false)
+    for (const step of this.steps) {
+      step.amrapRounds = 0;
+    }
+    this.completedSets = this.steps.map((step) =>
+      Array.from({ length: Math.max(1, step.setsCount) }, () => false)
     );
 
-    if (this.exercises.length === 0) {
+    if (this.steps.length === 0) {
       this.phase = 'complete';
       this.phaseDurationSec = 0;
       return { phase: 'complete', durationSec: 0, event: 'workout-complete', completed: true };
     }
 
-    if (!this.timing.autoFlow) {
+    const firstStep = this.steps[0];
+    if (!this.timing.autoFlow && firstStep.kind !== 'amrap') {
       this.phase = 'work';
-      const ex = this.getCurrentExercise();
-      this.phaseDurationSec = ex.mode === 'time' ? Math.max(1, Number(ex.target) || this.timing.workSec) : 0;
+      const ex = firstStep.exercise;
+      this.phaseDurationSec =
+        firstStep.blockWorkSec > 0
+          ? firstStep.blockWorkSec
+          : ex.mode === 'time'
+            ? Math.max(1, Number(ex.target) || this.timing.workSec)
+            : 0;
       return { phase: 'work', durationSec: this.phaseDurationSec, event: 'manual-start', completed: false };
     }
 
@@ -154,39 +346,72 @@ export class TabataFlowEngine {
     return this._enterWork(0, 0);
   }
 
-  _enterWork(exIndex, setIndex) {
-    this.exIndex = exIndex;
-    this.setIndex = setIndex;
+  _enterWork(stepIdx, setIdx) {
+    this.exIndex = stepIdx;
+    this.setIndex = setIdx;
     this.nextExIndex = null;
     this.nextSetIndex = null;
     this.pausedFromPhase = null;
     this.phase = 'work';
 
-    const ex = this.exercises[exIndex];
-    if (this.timing.autoFlow) {
-      const { workSec } = resolveExerciseDurations(ex, this.timing);
+    const step = this.steps[stepIdx];
+    if (!step) {
+      this.phase = 'complete';
+      this.phaseDurationSec = 0;
+      return { phase: 'complete', durationSec: 0, event: 'workout-complete', completed: true };
+    }
+
+    if (step.kind === 'amrap' || this.timing.autoFlow) {
+      const { workSec } = resolveStepDurations(step, this.timing);
       this.phaseDurationSec = workSec;
       return { phase: 'work', durationSec: workSec, event: 'work-start', completed: false };
     }
 
-    this.phaseDurationSec = ex && ex.mode === 'time' ? Math.max(1, Number(ex.target) || this.timing.workSec) : 0;
+    const ex = step.exercise;
+    this.phaseDurationSec =
+      step.blockWorkSec > 0
+        ? step.blockWorkSec
+        : ex && ex.mode === 'time'
+          ? Math.max(1, Number(ex.target) || this.timing.workSec)
+          : 0;
     return { phase: 'work', durationSec: this.phaseDurationSec, event: 'manual-work', completed: false };
   }
 
   /**
-   * Find the next uncompleted (exIndex, setIndex) strictly after (fromEx, fromSet).
+   * Find the next uncompleted (exIndex/stepIndex, setIndex) strictly after (fromStep, fromSet).
    */
-  getNextStep(fromEx = this.exIndex, fromSet = this.setIndex) {
-    for (let e = fromEx; e < this.exercises.length; e += 1) {
-      const startSet = e === fromEx ? fromSet + 1 : 0;
-      const flags = this.completedSets[e] || [];
+  getNextStep(fromStep = this.exIndex, fromSet = this.setIndex) {
+    for (let sIdx = fromStep; sIdx < this.steps.length; sIdx += 1) {
+      const startSet = sIdx === fromStep ? fromSet + 1 : 0;
+      const flags = this.completedSets[sIdx] || [];
       for (let s = startSet; s < flags.length; s += 1) {
         if (!flags[s]) {
-          return { exIndex: e, setIndex: s };
+          return { exIndex: sIdx, stepIndex: sIdx, setIndex: s };
         }
       }
     }
     return null;
+  }
+
+  /**
+   * Increment or decrement completed rounds for the active AMRAP block.
+   */
+  addAmrapRound(delta = 1) {
+    const step = this.getCurrentStep();
+    if (!step || step.kind !== 'amrap') return 0;
+    step.amrapRounds = Math.max(0, step.amrapRounds + Math.round(Number(delta) || 0));
+    return step.amrapRounds;
+  }
+
+  getAmrapSummary() {
+    return this.steps
+      .filter((s) => s.kind === 'amrap')
+      .map((s) => ({
+        blockIndex: s.blockIndex,
+        blockTitle: s.blockTitle,
+        durationMin: s.durationMin,
+        rounds: s.amrapRounds,
+      }));
   }
 
   /**
@@ -207,26 +432,35 @@ export class TabataFlowEngine {
     }
 
     if (this.phase === 'rest') {
-      const targetEx = this.nextExIndex !== null ? this.nextExIndex : this.exIndex;
+      const targetStep = this.nextExIndex !== null ? this.nextExIndex : this.exIndex;
       const targetSet = this.nextSetIndex !== null ? this.nextSetIndex : this.setIndex;
 
       if (!this.timing.autoFlow) {
-        // In manual mode, ending rest returns to work on the same exercise without auto-jumping exercises
+        const nextStepObj = this.steps[targetStep];
+        if (nextStepObj && nextStepObj.blockIndex !== this.getCurrentStep()?.blockIndex) {
+          return this._enterWork(targetStep, targetSet);
+        }
         this.nextExIndex = null;
         this.nextSetIndex = null;
         this.phase = 'work';
-        const ex = this.getCurrentExercise();
+        const step = this.getCurrentStep();
         const firstUndone = (this.completedSets[this.exIndex] || []).findIndex((d) => !d);
         if (firstUndone >= 0) this.setIndex = firstUndone;
-        this.phaseDurationSec = ex && ex.mode === 'time' ? Math.max(1, Number(ex.target) || this.timing.workSec) : 0;
+        const ex = step?.exercise;
+        this.phaseDurationSec =
+          step && step.blockWorkSec > 0
+            ? step.blockWorkSec
+            : ex && ex.mode === 'time'
+              ? Math.max(1, Number(ex.target) || this.timing.workSec)
+              : 0;
         return { phase: 'work', durationSec: this.phaseDurationSec, event: 'rest-end-manual', completed: false };
       }
 
-      return this._enterWork(targetEx, targetSet);
+      return this._enterWork(targetStep, targetSet);
     }
 
     if (this.phase === 'work') {
-      // Mark current set complete
+      const currentStep = this.getCurrentStep();
       if (this.completedSets[this.exIndex] && this.setIndex < this.completedSets[this.exIndex].length) {
         this.completedSets[this.exIndex][this.setIndex] = true;
       }
@@ -240,7 +474,8 @@ export class TabataFlowEngine {
         return { phase: 'complete', durationSec: 0, event: 'workout-complete', completed: true };
       }
 
-      const { restSec } = resolveExerciseDurations(this.getCurrentExercise(), this.timing);
+      const nextStepObj = this.steps[next.exIndex];
+      const restSec = this._getTransitionRestSec(currentStep, nextStepObj);
       if (restSec > 0) {
         this.phase = 'rest';
         this.nextExIndex = next.exIndex;
@@ -250,16 +485,20 @@ export class TabataFlowEngine {
       }
 
       // restSec === 0 -> jump directly to next work phase
-      if (this.timing.autoFlow) {
+      if (this.timing.autoFlow || currentStep?.kind === 'amrap') {
         return this._enterWork(next.exIndex, next.setIndex);
       }
 
-      // Manual mode with restSec === 0: advance setIndex within same exercise if applicable
       if (next.exIndex === this.exIndex) {
         this.setIndex = next.setIndex;
       }
-      const ex = this.getCurrentExercise();
-      this.phaseDurationSec = ex && ex.mode === 'time' ? Math.max(1, Number(ex.target) || this.timing.workSec) : 0;
+      const ex = currentStep?.exercise;
+      this.phaseDurationSec =
+        currentStep && currentStep.blockWorkSec > 0
+          ? currentStep.blockWorkSec
+          : ex && ex.mode === 'time'
+            ? Math.max(1, Number(ex.target) || this.timing.workSec)
+            : 0;
       return { phase: 'work', durationSec: this.phaseDurationSec, event: 'manual-set-done', completed: false };
     }
 
@@ -303,12 +542,14 @@ export class TabataFlowEngine {
   }
 
   /**
-   * Handle tapping a set pill:
-   * - In Auto-Flow: tapping the active set immediately completes it and transitions to rest/next.
-   *   Tapping another set toggles its completion state cleanly.
-   * - In Manual mode: toggles the set; if checked and restSec > 0 (and not last set overall), starts rest.
+   * Handle tapping a set pill (only relevant for HIIT/standard steps).
    */
   handleSetTap(clickedSetIdx) {
+    const currentStep = this.getCurrentStep();
+    if (!currentStep || currentStep.kind === 'amrap') {
+      return { phase: this.phase, durationSec: 0, event: 'noop', completed: false };
+    }
+
     const flags = this.completedSets[this.exIndex];
     if (!flags || clickedSetIdx < 0 || clickedSetIdx >= flags.length) {
       return { phase: this.phase, durationSec: 0, event: 'noop', completed: false };
@@ -322,7 +563,6 @@ export class TabataFlowEngine {
         return this.completeCurrentPhase();
       }
 
-      // Toggle arbitrary set without interrupting running countdown
       flags[clickedSetIdx] = !flags[clickedSetIdx];
       return { phase: this.phase, durationSec: 0, event: 'set-toggled', completed: false };
     }
@@ -338,9 +578,10 @@ export class TabataFlowEngine {
 
     if (newState) {
       const { setsDone, setsTotal } = this.getProgress();
-      const { restSec } = resolveExerciseDurations(this.getCurrentExercise(), this.timing);
+      const next = this.getNextStep(this.exIndex, clickedSetIdx);
+      const nextStepObj = next ? this.steps[next.exIndex] : null;
+      const restSec = this._getTransitionRestSec(currentStep, nextStepObj);
       if (restSec > 0 && setsDone < setsTotal) {
-        const next = this.getNextStep(this.exIndex, clickedSetIdx);
         this.phase = 'rest';
         this.pausedFromPhase = null;
         this.nextExIndex = next ? next.exIndex : this.exIndex;
@@ -366,7 +607,7 @@ export class TabataFlowEngine {
   }
 
   goToNextExercise() {
-    if (this.exIndex < this.exercises.length - 1) {
+    if (this.exIndex < this.steps.length - 1) {
       const nextIdx = this.exIndex + 1;
       const flags = this.completedSets[nextIdx] || [];
       const firstUndone = flags.findIndex((d) => !d);
@@ -383,13 +624,11 @@ export class TabataFlowEngine {
   }
 
   /**
-   * Jump directly to any exercise index (0 <= targetIndex < exercises.length).
-   * Selects the first uncompleted set (or set 0), cancels any active rest,
-   * and enters 'work' (or preserves 'paused' with pausedFromPhase = 'work').
+   * Jump directly to any step index (AMRAP block or HIIT exercise step).
    */
-  jumpToExercise(targetIndex) {
+  jumpToStep(targetIndex) {
     const idx = Number(targetIndex);
-    if (!Number.isInteger(idx) || idx < 0 || idx >= this.exercises.length) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= this.steps.length) {
       return { phase: this.phase, durationSec: 0, event: 'noop', completed: false };
     }
 
@@ -414,48 +653,65 @@ export class TabataFlowEngine {
     return res;
   }
 
+  jumpToExercise(targetIndex) {
+    return this.jumpToStep(targetIndex);
+  }
+
   updateTiming(partialTiming = {}) {
     const prevAutoFlow = this.timing.autoFlow;
     const merged = { ...this.timing, ...partialTiming };
     this.timing = normalizePlayerTiming(merged);
 
     const eff = this.getEffectivePhase();
+    const currentStep = this.getCurrentStep();
     let restartPhase = false;
     let durationSec = 0;
 
-    if (this.phase === 'complete') {
+    if (this.phase === 'complete' || !currentStep) {
       return { timing: { ...this.timing }, restartPhase: false, durationSec: 0 };
     }
 
-    // If user switched autoFlow ON from OFF
+    // AMRAP work duration does not get overridden by HIIT presets
+    if (currentStep.kind === 'amrap' && eff === 'work') {
+      return { timing: { ...this.timing }, restartPhase: false, durationSec: this.phaseDurationSec };
+    }
+
     if (!prevAutoFlow && this.timing.autoFlow) {
       const flags = this.completedSets[this.exIndex] || [];
       const firstUndone = flags.findIndex((d) => !d);
       if (firstUndone >= 0) this.setIndex = firstUndone;
       if (eff === 'rest') {
-        durationSec = resolveExerciseDurations(this.getCurrentExercise(), this.timing).restSec;
+        const nextStepObj = this.nextExIndex !== null ? this.steps[this.nextExIndex] : null;
+        durationSec = this._getTransitionRestSec(currentStep, nextStepObj);
       } else {
         this.phase = 'work';
         this.pausedFromPhase = null;
-        durationSec = resolveExerciseDurations(this.getCurrentExercise(), this.timing).workSec;
+        durationSec = resolveStepDurations(currentStep, this.timing).workSec;
       }
       this.phaseDurationSec = durationSec;
       restartPhase = true;
       return { timing: { ...this.timing }, restartPhase, durationSec };
     }
 
-    // If user switched autoFlow OFF from ON
     if (prevAutoFlow && !this.timing.autoFlow) {
       this.pausedFromPhase = null;
       this.nextExIndex = null;
       this.nextSetIndex = null;
       this.phase = 'work';
-      const ex = this.getCurrentExercise();
-      this.phaseDurationSec = ex && ex.mode === 'time' ? Math.max(1, Number(ex.target) || this.timing.workSec) : 0;
+      if (currentStep.kind === 'amrap') {
+        this.phaseDurationSec = resolveStepDurations(currentStep, this.timing).workSec;
+      } else {
+        const ex = currentStep.exercise;
+        this.phaseDurationSec =
+          currentStep.blockWorkSec > 0
+            ? currentStep.blockWorkSec
+            : ex && ex.mode === 'time'
+              ? Math.max(1, Number(ex.target) || this.timing.workSec)
+              : 0;
+      }
       return { timing: { ...this.timing }, restartPhase: true, durationSec: this.phaseDurationSec };
     }
 
-    // Timing preset / custom values changed while running
     if (this.timing.autoFlow) {
       if (eff === 'prep') {
         durationSec = this.timing.prepSec;
@@ -466,11 +722,12 @@ export class TabataFlowEngine {
         this.phaseDurationSec = durationSec;
         restartPhase = true;
       } else if (eff === 'work') {
-        durationSec = resolveExerciseDurations(this.getCurrentExercise(), this.timing).workSec;
+        durationSec = resolveStepDurations(currentStep, this.timing).workSec;
         this.phaseDurationSec = durationSec;
         restartPhase = true;
       } else if (eff === 'rest') {
-        durationSec = resolveExerciseDurations(this.getCurrentExercise(), this.timing).restSec;
+        const nextStepObj = this.nextExIndex !== null ? this.steps[this.nextExIndex] : null;
+        durationSec = this._getTransitionRestSec(currentStep, nextStepObj);
         if (durationSec === 0) {
           const res = this.skipRest();
           return { timing: { ...this.timing }, restartPhase: true, durationSec: res.durationSec };
@@ -485,16 +742,29 @@ export class TabataFlowEngine {
 
   getUpNextInfo() {
     const eff = this.getEffectivePhase();
-    const currentEx = this.getCurrentExercise();
+    const currentStep = this.getCurrentStep();
+    if (!currentStep) {
+      return { label: 'Als Nächstes', name: 'Workout abschließen', target: '', isFinish: true };
+    }
 
-    if (eff === 'prep' && currentEx) {
-      const dur = resolveExerciseDurations(currentEx, this.timing);
+    if (eff === 'prep') {
+      if (currentStep.kind === 'amrap') {
+        return {
+          label: 'Gleich startet',
+          name: currentStep.blockTitle,
+          target: `${currentStep.durationMin} Min. AMRAP`,
+          isFinish: false,
+        };
+      }
+      const dur = resolveStepDurations(currentStep, this.timing);
+      const ex = currentStep.exercise;
       return {
         label: 'Gleich startet',
-        name: currentEx.name,
-        target: currentEx.mode === 'time'
-          ? `Satz 1/${currentEx.sets} · ${dur.workSec} Sek.`
-          : `Satz 1/${currentEx.sets} · ${formatExerciseTargetUnit(currentEx)}`,
+        name: ex.name,
+        target:
+          ex.mode === 'time' || currentStep.blockWorkSec > 0 || this.timing.preset !== 'exercise'
+            ? `Satz 1/${currentStep.setsCount} · ${dur.workSec} Sek.`
+            : `Satz 1/${currentStep.setsCount} · ${formatExerciseTargetUnit(ex)}`,
         isFinish: false,
       };
     }
@@ -510,30 +780,128 @@ export class TabataFlowEngine {
       return {
         label: 'Als Nächstes',
         name: 'Workout abschließen',
-        target: 'Letzter Satz',
+        target: currentStep.kind === 'amrap' ? 'Letzter Block' : 'Letzter Satz',
         isFinish: true,
       };
     }
 
-    const nextEx = this.exercises[nextRef.exIndex];
-    const nextDur = resolveExerciseDurations(nextEx, this.timing);
-    if (nextRef.exIndex === this.exIndex) {
+    const nextStep = this.steps[nextRef.exIndex];
+    const nextDur = resolveStepDurations(nextStep, this.timing);
+    const isBlockChange = nextStep.blockIndex !== currentStep.blockIndex;
+
+    if (nextStep.kind === 'amrap') {
       return {
-        label: 'Als Nächstes',
-        name: `${nextEx.name} — Satz ${nextRef.setIndex + 1} / ${nextEx.sets}`,
-        target: nextEx.mode === 'time' ? `${nextDur.workSec} Sek.` : formatExerciseTargetUnit(nextEx),
+        label: isBlockChange ? `Nächster Block (${nextStep.blockIndex + 1}/${this.blocks.length})` : 'Als Nächstes',
+        name: nextStep.blockTitle,
+        target: `${nextStep.durationMin} Min. AMRAP`,
         isFinish: false,
       };
     }
 
+    const nextEx = nextStep.exercise;
+    if (nextRef.exIndex === this.exIndex) {
+      return {
+        label: 'Als Nächstes',
+        name: `${nextEx.name} — Satz ${nextRef.setIndex + 1} / ${nextStep.setsCount}`,
+        target:
+          nextEx.mode === 'time' || nextStep.blockWorkSec > 0 || this.timing.preset !== 'exercise'
+            ? `${nextDur.workSec} Sek.`
+            : formatExerciseTargetUnit(nextEx),
+        isFinish: false,
+      };
+    }
+
+    const roundSuffix =
+      nextStep.roundsTotal > 1 ? ` (Runde ${nextStep.roundNumber}/${nextStep.roundsTotal})` : '';
+    const targetText =
+      this.timing.preset !== 'exercise' || nextStep.blockWorkSec > 0
+        ? nextStep.setsCount > 1
+          ? `${nextStep.setsCount} × ${nextDur.workSec} Sek.`
+          : `${nextDur.workSec} Sek.`
+        : nextStep.setsCount > 1
+          ? formatExercisePrescription(nextEx)
+          : formatExerciseTargetUnit(nextEx);
+
     return {
-      label: 'Als Nächstes',
-      name: nextEx.name,
-      target: this.timing.preset !== 'exercise'
-        ? `${nextEx.sets} × ${nextDur.workSec} Sek.`
-        : formatExercisePrescription(nextEx),
+      label: isBlockChange ? `Block ${nextStep.blockIndex + 1} · ${nextStep.blockTitle}` : 'Als Nächstes',
+      name: `${nextEx.name}${roundSuffix}`,
+      target: targetText,
       isFinish: false,
     };
+  }
+
+  /**
+   * Build structured upcoming items list (with block headers metadata) for #player-queue-list.
+   */
+  getUpcomingItems() {
+    const startIdx = this.exIndex + 1;
+    if (startIdx >= this.steps.length) return [];
+
+    const currentStep = this.getCurrentStep();
+    const currentBlockIdx = currentStep ? currentStep.blockIndex : -1;
+    const items = [];
+    let prevBlockIdx = currentBlockIdx;
+
+    for (let idx = startIdx; idx < this.steps.length; idx += 1) {
+      const step = this.steps[idx];
+      const block = this.blocks[step.blockIndex];
+      const isBlockStart = this.isMultiBlock && step.blockIndex !== prevBlockIdx;
+      prevBlockIdx = step.blockIndex;
+
+      if (step.kind === 'amrap') {
+        const previewNames = step.amrapExercises.map((e) => e.name).slice(0, 3).join(' · ');
+        const note =
+          step.amrapExercises.length > 0
+            ? `${step.amrapExercises.length} Übungen: ${previewNames}${step.amrapExercises.length > 3 ? ' …' : ''}`
+            : '';
+        items.push({
+          stepIndex: idx,
+          blockIndex: step.blockIndex,
+          blockType: 'amrap',
+          blockTitle: step.blockTitle,
+          blockMeta: buildBlockMetaLabel(block, this.timing),
+          isBlockStart,
+          isNext: idx === startIdx,
+          kind: 'amrap',
+          displayNum: step.blockIndex + 1,
+          name: step.blockTitle,
+          note,
+          meta: `${step.durationMin} Min. AMRAP`,
+        });
+      } else {
+        const ex = step.exercise;
+        const dur = resolveStepDurations(step, this.timing);
+        const sets = Math.max(1, step.setsCount);
+        let meta;
+        if (this.timing.preset !== 'exercise' || step.blockWorkSec > 0) {
+          meta = sets > 1 ? `${sets} × ${dur.workSec} Sek.` : `${dur.workSec} Sek.`;
+        } else if (ex.mode === 'time') {
+          meta = sets > 1 ? `${sets} × ${ex.target} Sek.` : `${ex.target} Sek.`;
+        } else {
+          meta = sets > 1 ? `${sets} × ${ex.target} Wdh.` : `${ex.target} Wdh.`;
+        }
+        const roundNote =
+          step.roundsTotal > 1 ? `Runde ${step.roundNumber}/${step.roundsTotal}` : '';
+        const note = [roundNote, ex.note].filter(Boolean).join(' · ');
+
+        items.push({
+          stepIndex: idx,
+          blockIndex: step.blockIndex,
+          blockType: 'hiit',
+          blockTitle: step.blockTitle,
+          blockMeta: buildBlockMetaLabel(block, this.timing),
+          isBlockStart,
+          isNext: idx === startIdx,
+          kind: 'hiit',
+          displayNum: this.isMultiBlock ? step.exerciseIndexInBlock + 1 : idx + 1,
+          name: ex.name,
+          note,
+          meta,
+        });
+      }
+    }
+
+    return items;
   }
 
   getProgress() {
@@ -553,7 +921,7 @@ export class TabataFlowEngine {
       setsDone,
       setsTotal,
       exercisesDone,
-      exercisesTotal: this.exercises.length,
+      exercisesTotal: this.steps.length,
       pct,
     };
   }

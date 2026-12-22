@@ -95,6 +95,72 @@ export function normalizeEffort(value) {
   return 'good';
 }
 
+export function normalizeBlockType(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  return raw === 'amrap' ? 'amrap' : 'hiit';
+}
+
+export function createBlock(input = {}) {
+  const type = normalizeBlockType(input.type);
+  const defaultTitle = type === 'amrap' ? 'AMRAP-Block' : 'HIIT-Block';
+  const exercises = Array.isArray(input.exercises)
+    ? input.exercises.filter(Boolean).map((ex) => createExercise(ex))
+    : [];
+
+  return {
+    id: input.id ? String(input.id) : generateId('blk'),
+    type,
+    title: String(input.title || '').trim() || defaultTitle,
+    durationMin: Math.round(clamp(input.durationMin ?? 10, 1, 120)),
+    workSec: Math.round(clamp(input.workSec ?? 0, 0, 600)),
+    restSec: Math.round(clamp(input.restSec ?? 15, 0, 600)),
+    rounds: Math.round(clamp(input.rounds ?? 1, 1, 20)),
+    restAfterBlockSec: Math.round(clamp(input.restAfterBlockSec ?? 60, 0, 600)),
+    exercises,
+  };
+}
+
+/**
+ * Return true if the workout explicitly defines multi-block or AMRAP/circuit structure.
+ */
+export function hasStructuredBlocks(workout) {
+  if (!workout || !Array.isArray(workout.blocks) || workout.blocks.length === 0) {
+    return false;
+  }
+  if (workout.blocks.length > 1) return true;
+  const only = workout.blocks[0];
+  return Boolean(
+    only &&
+      (only.type === 'amrap' ||
+        (Number(only.rounds) || 1) > 1 ||
+        (Number(only.workSec) || 0) > 0)
+  );
+}
+
+/**
+ * Always return a normalized non-empty blocks array (backwards-compatible with flat workouts).
+ */
+export function getWorkoutBlocks(workout) {
+  if (workout && Array.isArray(workout.blocks) && workout.blocks.length > 0) {
+    return workout.blocks.map((b) => createBlock(b));
+  }
+  const exercises = Array.isArray(workout?.exercises)
+    ? workout.exercises.filter(Boolean).map((ex) => createExercise(ex))
+    : [];
+  return [
+    createBlock({
+      id: 'blk-default',
+      type: 'hiit',
+      title: String(workout?.title || '').trim() || 'Übungen',
+      workSec: 0,
+      restSec: 0,
+      rounds: 1,
+      restAfterBlockSec: 0,
+      exercises,
+    }),
+  ];
+}
+
 export function createExercise(input = {}) {
   const rawMode = String(input.mode || '').toLowerCase();
   const inferredTime = rawMode === 'time' || (rawMode !== 'reps' && input.durationSec != null && input.reps == null && input.target == null);
@@ -130,9 +196,53 @@ export function formatExerciseTargetUnit(exercise) {
 }
 
 /**
- * Realistic duration estimate in minutes from exercises, sets, work time, rest and transitions.
+ * Realistic duration estimate in minutes from exercises or structured blocks (AMRAP + HIIT).
  */
-export function estimateWorkoutDuration(exercises = []) {
+export function estimateWorkoutDuration(exercises = [], blocks = null) {
+  if (Array.isArray(blocks) && blocks.length > 0) {
+    let totalSeconds = 0;
+    for (let bIdx = 0; bIdx < blocks.length; bIdx += 1) {
+      const block = blocks[bIdx];
+      if (!block) continue;
+      const type = normalizeBlockType(block.type);
+
+      if (type === 'amrap') {
+        const mins = Math.max(1, Number(block.durationMin) || 10);
+        totalSeconds += mins * 60;
+      } else {
+        const blockEx = Array.isArray(block.exercises) ? block.exercises : [];
+        const rounds = Math.max(1, Number(block.rounds) || 1);
+        const blockWork = Math.max(0, Number(block.workSec) || 0);
+        const blockRest = Math.max(0, Number(block.restSec) || 0);
+
+        if (blockWork > 0) {
+          const totalIntervals = blockEx.length * rounds;
+          if (totalIntervals > 0) {
+            totalSeconds += totalIntervals * blockWork + Math.max(0, totalIntervals - 1) * blockRest;
+          }
+        } else {
+          let roundSec = 0;
+          for (let i = 0; i < blockEx.length; i += 1) {
+            const ex = blockEx[i];
+            const sets = rounds > 1 ? 1 : Math.max(1, Number(ex.sets) || 1);
+            const target = Math.max(1, Number(ex.target) || 10);
+            const restSec = Math.max(0, Number(ex.restSec ?? ex.restSeconds ?? 60) || 0);
+            const workPerSetSec = ex.mode === 'time' ? target : Math.min(180, target * 3.2 + 6);
+            const restBetweenSetsSec = Math.max(0, sets - 1) * restSec;
+            const transitionSec = i < blockEx.length - 1 ? Math.max(15, Math.min(60, restSec || 30)) : 0;
+            roundSec += sets * workPerSetSec + restBetweenSetsSec + transitionSec;
+          }
+          totalSeconds += roundSec * rounds;
+        }
+      }
+
+      if (bIdx < blocks.length - 1) {
+        totalSeconds += Math.max(0, Number(block.restAfterBlockSec) || 0);
+      }
+    }
+    return Math.max(1, Math.round(totalSeconds / 60));
+  }
+
   if (!Array.isArray(exercises) || exercises.length === 0) {
     return 10;
   }
@@ -157,16 +267,23 @@ export function estimateWorkoutDuration(exercises = []) {
 
 export function createWorkout(input = {}) {
   const nowIso = new Date().toISOString();
-  const exercises = Array.isArray(input.exercises)
-    ? input.exercises.filter(Boolean).map((ex) => createExercise(ex))
-    : [];
+  const hasInputBlocks = Array.isArray(input.blocks) && input.blocks.length > 0;
+  const blocks = hasInputBlocks
+    ? input.blocks.filter(Boolean).map((b) => createBlock(b))
+    : undefined;
 
-  const estimated = estimateWorkoutDuration(exercises);
+  const exercises = hasInputBlocks
+    ? blocks.flatMap((b) => b.exercises)
+    : Array.isArray(input.exercises)
+      ? input.exercises.filter(Boolean).map((ex) => createExercise(ex))
+      : [];
+
+  const estimated = estimateWorkoutDuration(exercises, blocks);
   const durationMin = Number.isFinite(Number(input.durationMin)) && Number(input.durationMin) > 0
     ? Math.round(clamp(input.durationMin, 1, 300))
     : estimated;
 
-  return {
+  const workout = {
     id: input.id ? String(input.id) : generateId('w'),
     title: String(input.title || '').trim() || 'Unbenanntes Workout',
     category: normalizeCategory(input.category),
@@ -180,6 +297,12 @@ export function createWorkout(input = {}) {
     updatedAt: input.updatedAt || nowIso,
     lastCompletedAt: input.lastCompletedAt || null,
   };
+
+  if (hasInputBlocks) {
+    workout.blocks = blocks;
+  }
+
+  return workout;
 }
 
 export function createHistoryEntry(input = {}) {

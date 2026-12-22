@@ -226,6 +226,90 @@ test('WorkoutStore migrates v1 demo seeds to v2 Google Drive workouts while pres
   assert.equal(store.getHistory().length, 1);
 });
 
+test('WorkoutStore saves structured multi-block workouts, duplicates blocks and migrates v4 -> v5 non-destructively', () => {
+  // 1) Save & duplicate a structured AMRAP + HIIT workout
+  const mem = new MemoryStorage();
+  const storeA = new WorkoutStore({ storage: mem, seedDefaults: false });
+  storeA.load();
+
+  const saved = storeA.saveWorkout({
+    title: 'Mein Kombi Plan',
+    category: 'hiit',
+    blocks: [
+      {
+        type: 'amrap',
+        title: 'Warmup',
+        durationMin: 8,
+        restAfterBlockSec: 60,
+        exercises: [{ name: 'Burpees', mode: 'reps', sets: 1, target: 5 }],
+      },
+      {
+        type: 'hiit',
+        title: 'Main 60s',
+        workSec: 60,
+        restSec: 30,
+        rounds: 1,
+        restAfterBlockSec: 0,
+        exercises: [
+          { name: 'Pull-Ups', mode: 'time', sets: 1, target: 60, restSec: 30 },
+          { name: 'Dips', mode: 'time', sets: 1, target: 60, restSec: 30 },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(saved.blocks.length, 2);
+  assert.equal(saved.exercises.length, 3); // synced flat exercises
+  assert.equal(saved.durationMin, 12); // 8m + 1m rest + 2.5m HIIT = 11.5 -> 12 Min
+
+  const copy = storeA.duplicateWorkout(saved.id);
+  assert.equal(copy.blocks.length, 2);
+  assert.notEqual(copy.blocks[0].id, saved.blocks[0].id);
+
+  // 2) v4 -> v5 migration upgrades drive-002, drive-005, drive-012, drive-016 without losing favorites/custom blocks/history
+  const migStorage = new MemoryStorage();
+  migStorage.setItem(
+    DATA_STORAGE_KEY,
+    JSON.stringify({
+      schemaVersion: 4,
+      seeded: true,
+      workouts: [
+        { id: 'drive-005', title: 'KI-Workout', favorite: true, lastCompletedAt: '2026-12-20T10:00:00.000Z', exercises: [{ name: 'Old Flat', mode: 'reps', sets: 1, target: 10 }] },
+        { id: 'drive-002', title: 'Cindy adaption', favorite: false, exercises: [{ name: 'Old Cindy', mode: 'reps', sets: 1, target: 5 }] },
+        { id: 'drive-016', title: 'KI Workout 2', favorite: true, blocks: [{ id: 'custom-user-blk', type: 'amrap', title: 'Custom User Block', durationMin: 12, exercises: [{ name: 'Custom Ex', mode: 'reps', sets: 1, target: 10 }] }], exercises: [{ name: 'Custom Ex', mode: 'reps', sets: 1, target: 10 }] },
+        { id: 'w-user-other', title: 'Eigenes Workout', favorite: true, exercises: [{ name: 'Squats', mode: 'reps', sets: 3, target: 15 }] },
+      ],
+      history: [
+        { id: 'h-v4-1', workoutId: 'drive-005', workoutTitle: 'KI-Workout', durationSec: 2400, setsCompleted: 10, setsTotal: 10 },
+      ],
+    })
+  );
+
+  const migratedStore = new WorkoutStore({ storage: migStorage });
+  migratedStore.load();
+
+  const ki = migratedStore.getWorkoutById('drive-005');
+  assert.equal(ki.blocks.length, 4);
+  assert.equal(ki.blocks[0].type, 'amrap');
+  assert.equal(ki.blocks[0].durationMin, 10);
+  assert.equal(ki.blocks[1].workSec, 90);
+  assert.equal(ki.favorite, true);
+  assert.equal(ki.lastCompletedAt, '2026-12-20T10:00:00.000Z');
+
+  const cindy = migratedStore.getWorkoutById('drive-002');
+  assert.equal(cindy.blocks.length, 3);
+  assert.equal(cindy.blocks.every((b) => b.type === 'amrap' && b.durationMin === 9), true);
+
+  // User already had custom blocks on drive-016 -> must NOT be overwritten!
+  const ki2 = migratedStore.getWorkoutById('drive-016');
+  assert.equal(ki2.blocks.length, 1);
+  assert.equal(ki2.blocks[0].title, 'Custom User Block');
+
+  // Unrelated workout & history untouched
+  assert.ok(migratedStore.getWorkoutById('w-user-other'));
+  assert.equal(migratedStore.getHistory().length, 1);
+});
+
 test('WorkoutStore throws clear error on corrupt JSON in storage', () => {
   const storage = new MemoryStorage();
   storage.setItem(DATA_STORAGE_KEY, '{corrupt json!!!');

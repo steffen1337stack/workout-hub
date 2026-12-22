@@ -315,6 +315,7 @@
             <div class="section-heading">
               <h2 id="detail-exercises-heading" class="section-heading__title">Übungsablauf</h2>
             </div>
+            <div id="detail-blocks-list" class="detail-blocks-list" hidden></div>
             <ol id="detail-exercises-list" class="exercise-list"></ol>
           </section>
         </div>
@@ -395,22 +396,30 @@
 
             <div class="editor-section">
               <div class="section-heading">
-                <h2 class="section-heading__title">Übungen</h2>
+                <h2 class="section-heading__title">Blöcke &amp; Übungen</h2>
                 <span id="editor-exercises-count" class="badge badge--primary tabular-nums">0 Übungen</span>
               </div>
 
               <div id="editor-exercises-empty" class="editor-empty-hint" hidden>
-                Füge mindestens eine Übung hinzu, um das Workout zu starten.
+                Füge mindestens einen Block mit einer Übung hinzu, um das Workout zu starten.
               </div>
 
-              <div id="editor-exercises-list" class="editor-exercises-list"></div>
+              <div id="editor-blocks-list" class="editor-blocks-list"></div>
 
-              <button id="btn-editor-add-exercise" type="button" class="btn btn--dashed btn--block">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14"/>
-                </svg>
-                <span>Übung hinzufügen</span>
-              </button>
+              <div class="editor-add-blocks-row">
+                <button id="btn-add-block-amrap" type="button" class="btn btn--dashed editor-add-block-btn editor-add-block-btn--amrap">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"/>
+                  </svg>
+                  <span>AMRAP-Block</span>
+                </button>
+                <button id="btn-add-block-hiit" type="button" class="btn btn--dashed editor-add-block-btn editor-add-block-btn--hiit">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"/>
+                  </svg>
+                  <span>HIIT-Block</span>
+                </button>
+              </div>
             </div>
 
             <div class="editor-sticky-footer">
@@ -424,9 +433,9 @@
       </section>
 
       <!-- ====================================================================
-           VIEW 4: Aktiver Workout-Player (Fullscreen Tabata Auto-Flow)
+           VIEW 4: Aktiver Workout-Player (Fullscreen Tabata Auto-Flow & AMRAP)
            ==================================================================== -->
-      <section id="view-player" class="view" data-view="player" data-phase="prep" data-autoflow="true" aria-labelledby="player-workout-title" hidden>
+      <section id="view-player" class="view" data-view="player" data-phase="prep" data-block-type="hiit" data-autoflow="true" aria-labelledby="player-workout-title" hidden>
         <div class="player-shell">
           <!-- Player Top Header -->
           <header class="player-header">
@@ -524,7 +533,10 @@
             <article class="player-focus-card" aria-live="polite">
               <div class="player-focus-card__meta">
                 <span id="player-phase-badge" class="player-phase-badge">MACH DICH BEREIT</span>
-                <span id="player-ex-badge" class="badge badge--neutral tabular-nums">Übung 1 / 1</span>
+                <div class="player-focus-card__badges">
+                  <span id="player-block-badge" class="badge badge--hiit tabular-nums" hidden>Block 1/1 · HIIT</span>
+                  <span id="player-ex-badge" class="badge badge--neutral tabular-nums">Übung 1 / 1</span>
+                </div>
               </div>
 
               <div class="player-focus-card__head">
@@ -556,7 +568,35 @@
                 </div>
               </div>
 
-              <!-- Interactive Set Progress Tiles (compact, tappable shortcut) -->
+              <!-- AMRAP Mode Panel (shown when data-block-type="amrap") -->
+              <div id="player-amrap-panel" class="player-amrap-panel" hidden>
+                <div class="player-amrap-counter" role="group" aria-label="AMRAP Runden-Zähler">
+                  <button id="btn-amrap-sub-round" type="button" class="btn btn--secondary player-amrap-counter__sub" aria-label="Eine Runde abziehen">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                      <path d="M5 12h14"/>
+                    </svg>
+                  </button>
+
+                  <div class="player-amrap-counter__stat">
+                    <span id="player-amrap-rounds-count" class="player-amrap-counter__value tabular-nums">0 Runden</span>
+                    <span class="player-amrap-counter__label">Geschafft</span>
+                  </div>
+
+                  <button id="btn-amrap-add-round" type="button" class="btn btn--primary player-amrap-counter__add">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                      <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                    <span>1 Runde</span>
+                  </button>
+                </div>
+
+                <div class="player-amrap-exercises">
+                  <div class="player-amrap-exercises__label">AMRAP-Runde (alle Übungen nacheinander)</div>
+                  <ol id="player-amrap-exercises-list" class="player-amrap-exercises-list"></ol>
+                </div>
+              </div>
+
+              <!-- Interactive Set Progress Tiles (compact, tappable shortcut; hidden in AMRAP) -->
               <div id="player-sets-grid" class="player-sets-grid" role="group" aria-label="Satz-Fortschritt"></div>
             </article>
 

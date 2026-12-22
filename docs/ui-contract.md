@@ -110,25 +110,32 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
 - Kopf/Stats: `#detail-title`, `#detail-duration`, `#detail-exercise-count`, `#detail-last-done`
 - Notizen: `#detail-notes-wrap` (`hidden` wenn leer), `#detail-notes`
 - Aktionen: `#btn-detail-start`, `#btn-detail-edit`, `#btn-detail-duplicate`, `#btn-detail-export`, `#btn-detail-delete`
-- Übungsliste: `#detail-exercises-list`
+- Übungsablauf (Flach vs. Block-Gruppen):
+  - Standard-Workouts ohne mehrere Blöcke / ohne AMRAP: `#detail-exercises-list` (`hidden = false`), `#detail-blocks-list` (`hidden = true`).
+  - Multi-Block- oder AMRAP-Workouts: `#detail-blocks-list` (`hidden = false`, enthält `.detail-block-card`-Elemente), `#detail-exercises-list` (`hidden = true`).
 
-### View 3: Workout-Editor (`#view-editor`)
+### View 3: Workout-Editor (`#view-editor`, Block-Builder)
 - Header: `#btn-editor-back`, `#editor-heading` ("Neues Workout" / "Workout bearbeiten")
 - Formular: `#workout-editor-form`
 - Felder: `#editor-workout-id` (hidden), `#editor-title` (+ Fehler `#editor-title-error`), `#editor-category`, `#editor-difficulty`, `#editor-duration`, `#editor-source`, `#editor-notes`
-- Übungs-Builder: `#editor-exercises-count`, `#editor-exercises-empty` (`hidden` sobald >= 1 Übung), `#editor-exercises-list`, `#btn-editor-add-exercise`
+- Block-Builder:
+  - `#editor-exercises-count` (z. B. `4 Blöcke · 12 Übungen` oder `6 Übungen`)
+  - `#editor-exercises-empty` (`hidden` sobald ≥ 1 Übung vorhanden)
+  - `#editor-blocks-list` (Container für `.editor-block-card[data-block-index]`)
+  - Block hinzufügen: `#btn-add-block-amrap` („+ AMRAP-Block“), `#btn-add-block-hiit` („+ HIIT-Block“)
 - Footer: `#btn-editor-cancel`, `#btn-editor-save`
 
-### View 4: Aktiver Workout-Player (`#view-player`, Tabata Auto-Flow)
-- **Phasen-Steuerung am Container `#view-player`:**
+### View 4: Aktiver Workout-Player (`#view-player`, Tabata Auto-Flow & AMRAP-Blöcke)
+- **Phasen- & Block-Steuerung am Container `#view-player`:**
   - `data-phase="prep" | "work" | "rest" | "paused"` — steuert automatisch alle Farben (Fokus-Karten-Rand, Phasen-Badge, Timer-Box, Fortschrittsbalken, prominente `Als Nächstes`-Karte bei `rest`/`prep`, zentraler CTA-Button):
     - `prep`: Blau — „MACH DICH BEREIT“ (Vorlauf-Countdown vor Start, Standard `5s`)
-    - `work`: Rot — „LOS! · ÜBUNG“ (aktive Belastungsphase)
+    - `work`: Rot — „LOS! · ÜBUNG“ bzw. „AMRAP · LOS!“ (aktive Belastungsphase)
     - `rest`: Grün — „PAUSE“ (Pausen-Countdown + prominente Vorschau „Als Nächstes“)
     - `paused`: Slate (gestrichelter Rahmen) — „PAUSIERT“
+  - `data-block-type="hiit" | "amrap"` — steuert den Player-Modus (bei `"amrap"` blendet CSS `#player-sets-grid` automatisch aus).
   - `data-autoflow="true" | "false"` — kennzeichnet, ob der automatische Tabata-Durchlauf aktiv ist (Standard: `"true"`).
 - **Header:** `#btn-player-exit`, `#player-workout-title`, `#player-total-timer`, `#btn-player-audio` (`aria-pressed="true|false"`)
-- **Fortschritt:** `#player-progress-text` (z. B. `Übung 2 von 6`), `#player-sets-progress` (z. B. `4 / 18 Sätze`), `#player-progress-bar` (`aria-valuenow`), `#player-progress-fill` (`style.width = "${pct}%"`)
+- **Fortschritt:** `#player-progress-text` (z. B. `Übung 2 von 6` oder `Block 1 von 4`), `#player-sets-progress` (z. B. `4 / 18 Sätze` oder `3 Runden`), `#player-progress-bar` (`aria-valuenow`), `#player-progress-fill` (`style.width = "${pct}%"`)
 - **Timing-Leiste & Aufklapp-Panel:**
   - `#btn-player-autoflow` (`aria-pressed="true|false"`, `.is-active`) + Text `#player-autoflow-label` (`"Auto-Ablauf: AN"` / `"Auto-Ablauf: AUS"`)
   - `#btn-player-timing-toggle` (`aria-expanded="false|true"`, `aria-controls="player-timing-panel"`) + Text `#player-timing-summary` (z. B. `"Timing: Übungszeit"` oder `"Timing: 45s / 15s"`)
@@ -136,21 +143,24 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
     - `#player-timing-presets` → Preset-Chips `.chip[data-preset]` (`exercise`, `30-15`, `40-20`, `45-15`, `60-30`, `60-45`, `90-45`, jeweils mit `data-work` & `data-rest`; aktiv: `.is-active` + `aria-pressed="true"`)
     - Eigene Zeiten: `#player-custom-work` (Arbeit Sek.), `#player-custom-rest` (Pause Sek.), `#player-custom-prep` (Vorlauf Sek., Standard `5`)
 - **Fokus-Karte (`.player-focus-card`):**
-  - Kopf-Meta: `#player-phase-badge` (z. B. `MACH DICH BEREIT`, `LOS! · ÜBUNG`, `PAUSE`, `PAUSIERT`), `#player-ex-badge` (z. B. `Übung 2 / 6`)
-  - Übungs-Info: `#player-ex-name`, `#player-ex-target` (z. B. `Satz 1 von 3 · Ziel: 12 Wdh.` oder `45 Sek.`), `#player-ex-note` (`hidden` wenn leer)
-  - **Haupt-Timer-Box (`#player-interval-box`):** immer sichtbar im Auto-Ablauf (und bei `time`-Übungen im manuellen Modus; nur ausblenden wenn Auto-Ablauf `AUS` UND `reps`-Übung ohne aktive Pause):
-    - `#player-interval-display` (riesiger Countdown `00:45`, `tabular-nums`)
+  - Kopf-Meta: `#player-phase-badge` (z. B. `MACH DICH BEREIT`, `LOS! · ÜBUNG`, `AMRAP · LOS!`, `PAUSE`, `PAUSIERT`), `#player-block-badge` (`hidden` bei klassischem 1-Block-Workout ohne AMRAP; sonst `.badge--amrap` bzw. `.badge--hiit`, z. B. `Block 1/4 · AMRAP`), `#player-ex-badge` (z. B. `Übung 2 / 6` oder `3 Übungen`)
+  - Übungs-Info: `#player-ex-name` (bei AMRAP z. B. Block-Titel wie `Warmup AMRAP`), `#player-ex-target` (z. B. `Satz 1 von 3 · Ziel: 12 Wdh.` oder `10 Min. so viele Runden wie möglich`), `#player-ex-note` (`hidden` wenn leer)
+  - **Haupt-Timer-Box (`#player-interval-box`):** immer sichtbar im Auto-Ablauf & AMRAP (und bei `time`-Übungen im manuellen Modus; nur ausblenden wenn Auto-Ablauf `AUS` UND `hiit`/`reps`-Übung ohne aktive Pause):
+    - `#player-interval-display` (riesiger Countdown `10:00` bzw. `00:45`, `tabular-nums`)
     - `#player-interval-bar` (`style.width = "${pct}%"`)
-    - `#player-phase-subtitle` (z. B. `Noch 12 Wdh. · Satz 2 von 3` oder `Als Nächstes: Liegestütze`)
+    - `#player-phase-subtitle` (z. B. `Noch 12 Wdh. · Satz 2 von 3` oder `Als Nächstes: Block 2 · 90s HIIT`)
     - `#player-rest-actions` (`hidden` außerhalb der `rest`-Phase): `#btn-rest-add` (`+15s`), `#btn-rest-skip` (`Pause überspringen`)
-    - `#player-manual-interval-actions` (`hidden` wenn Auto-Ablauf `AN`; nur im manuellen Modus bei `time`-Übungen zeigen): `#btn-interval-toggle`, `#btn-interval-reset`
-  - Satz-Kacheln: `#player-sets-grid`
+    - `#player-manual-interval-actions` (`hidden` wenn Auto-Ablauf `AN` oder AMRAP; nur im manuellen Modus bei `time`-Übungen zeigen): `#btn-interval-toggle`, `#btn-interval-reset`
+  - **AMRAP-Panel (`#player-amrap-panel`):** `hidden = false` nur bei `data-block-type="amrap"` (während `prep`/`work`/`paused` des AMRAP-Blocks; bei `rest` zwischen Blöcken `hidden = true`):
+    - Runden-Zähler: `#btn-amrap-sub-round` (`−`), `#player-amrap-rounds-count` (z. B. `0 Runden` / `1 Runde` / `3 Runden`), `#btn-amrap-add-round` (`+ 1 Runde`)
+    - Gleichzeitige Übungsliste: `#player-amrap-exercises-list` (`<ol>`, alle Übungen des AMRAP-Blocks mit `.amrap-ex-row`)
+  - Satz-Kacheln (HIIT/Standard): `#player-sets-grid`
 - **Vorschau „Als Nächstes“ (`#player-up-next`):**
   - `#player-up-next-label` (`"Als Nächstes"` / `"Gleich startet"`), `#player-next-name`, `#player-next-target`
   - Wird durch CSS bei `data-phase="rest"` und `data-phase="prep"` automatisch groß & farblich hervorgehoben.
-- **Weitere Übungen (`#player-queue-section`, direkt unter `#player-up-next`):**
+- **Weitere Übungen / Kommende Blöcke (`#player-queue-section`, direkt unter `#player-up-next`):**
   - Kopfzeile mit Titel „Weitere Übungen“ und Zähler-Badge `#player-queue-count` (z. B. `Noch 5 Übungen` / `Noch 1 Übung` / `Letzte Übung`)
-  - Geordnete Liste `#player-queue-list` (`<ol>`) für alle verbleibenden Übungen ab `currentExerciseIndex + 1` bis zum Ende des Workouts (Klick auf `[data-action="jump-exercise"]` springt zur jeweiligen `data-exercise-index`-Übung; unmittelbar nächste Übung erhält `.is-next`)
+  - Geordnete Liste `#player-queue-list` (`<ol>`) für alle verbleibenden Übungen/Blöcke (unterstützt optionale Block-Trennüberschriften `<li class="player-queue-block-header">` sowie Klick auf `[data-action="jump-exercise"]` mit `data-exercise-index` bzw. `data-block-index`; unmittelbar nächstes Item erhält `.is-next`)
   - Endspurt-Hinweis `#player-queue-empty` (`hidden = false`, wenn keine weiteren Übungen mehr folgen, sonst `hidden = true`; `#player-queue-list` entsprechend `hidden = true` oder leer)
 - **Bottom-Steuerung (`.player-controls`):**
   - Links (Nebenaktion): `#btn-player-prev` (`← Zurück`)
@@ -217,7 +227,8 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
 ```
 *(Hinweis: Klick auf Buttons mit `data-action` per `e.stopPropagation()` abfangen; Klick auf Karte oder `Enter` öffnet die Detailansicht.)*
 
-### 5.2 Exercise-Row (in `#detail-exercises-list`)
+### 5.2 Exercise-Row (in `#detail-exercises-list`) & Detail-Block-Card (in `#detail-blocks-list`)
+**Einzelne Übungszeile:**
 ```html
 <li class="exercise-row">
   <span class="exercise-row__num tabular-nums">1</span>
@@ -233,48 +244,118 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
 ```
 *(Bei `mode === "time"`: z. B. `3 × 45 Sek.`; `.exercise-row__note` weglassen wenn keine Notiz vorhanden.)*
 
-### 5.3 Editor-Exercise-Item (in `#editor-exercises-list`)
+**Block-Gruppe in `#detail-blocks-list` (bei Multi-Block- oder AMRAP-Workouts):**
 ```html
-<div class="editor-exercise-item" data-exercise-index="0">
-  <div class="editor-exercise-item__head">
-    <span class="editor-ex-index tabular-nums">Übung 1</span>
+<article class="detail-block-card" data-block-type="amrap">
+  <div class="detail-block-card__head">
+    <div class="detail-block-card__top">
+      <span class="badge badge--amrap">AMRAP</span>
+      <h3 class="detail-block-card__title">Block 1 · Warmup AMRAP</h3>
+    </div>
+    <div class="detail-block-card__meta tabular-nums">
+      <span>10 Min. AMRAP</span>
+      <span>Pause danach: 60s</span>
+    </div>
+  </div>
+  <ol class="exercise-list">
+    <!-- .exercise-row Items dieses Blocks -->
+  </ol>
+</article>
+```
+*(Für HIIT-Blöcke: `data-block-type="hiit"`, Badge `.badge--hiit` „HIIT“, Meta z. B. `90s Arbeit · 30s Pause · 1 Runde` + optional `Pause danach: 60s`.)*
+
+### 5.3 Editor-Block-Card & Editor-Exercise-Item (in `#editor-blocks-list`)
+```html
+<article class="editor-block-card" data-block-index="0" data-block-type="amrap">
+  <div class="editor-block-card__head">
+    <span class="editor-block-index tabular-nums">Block 1</span>
     <div class="editor-exercise-item__controls">
-      <button type="button" class="icon-btn icon-btn--sm" data-action="move-up" aria-label="Übung nach oben">↑</button>
-      <button type="button" class="icon-btn icon-btn--sm" data-action="move-down" aria-label="Übung nach unten">↓</button>
-      <button type="button" class="icon-btn icon-btn--sm" data-action="remove" aria-label="Übung entfernen">✕</button>
+      <button type="button" class="icon-btn icon-btn--sm" data-block-action="move-up" data-block-index="0" aria-label="Block nach oben">↑</button>
+      <button type="button" class="icon-btn icon-btn--sm" data-block-action="move-down" data-block-index="0" aria-label="Block nach unten">↓</button>
+      <button type="button" class="icon-btn icon-btn--sm" data-block-action="remove" data-block-index="0" aria-label="Block entfernen">✕</button>
     </div>
+  </div>
+
+  <div class="segmented" role="group" aria-label="Block-Typ">
+    <button type="button" class="segmented__btn is-active" data-block-field="type" data-value="amrap" aria-pressed="true">AMRAP</button>
+    <button type="button" class="segmented__btn" data-block-field="type" data-value="hiit" aria-pressed="false">HIIT / Intervall</button>
   </div>
 
   <div class="field">
-    <label class="field__label">Übungsname *</label>
-    <input type="text" class="input" data-field="name" value="Liegestütze" placeholder="z. B. Kniebeugen" required>
+    <label class="field__label">Block-Titel</label>
+    <input type="text" class="input" data-block-field="title" value="Warmup AMRAP" placeholder="z. B. Warmup AMRAP oder 90s Intervall">
   </div>
 
-  <div class="segmented" role="group" aria-label="Übungsmodus">
-    <button type="button" class="segmented__btn is-active" data-field="mode" data-mode="reps" aria-pressed="true">Wiederholungen</button>
-    <button type="button" class="segmented__btn" data-field="mode" data-mode="time" aria-pressed="false">Zeit (Sek.)</button>
-  </div>
-
-  <div class="editor-exercise-item__nums">
+  <!-- Typ-spezifische Einstellungen: AMRAP (.editor-block-settings--amrap) -->
+  <div class="editor-block-settings editor-block-settings--amrap">
     <div class="field">
-      <label class="field__label">Sätze</label>
-      <input type="number" class="input tabular-nums" data-field="sets" min="1" max="20" value="3" inputmode="numeric">
+      <label class="field__label">AMRAP-Dauer (Min.)</label>
+      <input type="number" class="input tabular-nums" data-block-field="durationMin" min="1" max="120" value="10" inputmode="numeric">
     </div>
     <div class="field">
-      <label class="field__label" data-target-label>Wdh.</label>
-      <input type="number" class="input tabular-nums" data-field="target" min="1" max="600" value="12" inputmode="numeric">
-    </div>
-    <div class="field">
-      <label class="field__label">Pause (s)</label>
-      <input type="number" class="input tabular-nums" data-field="restSec" min="0" max="600" value="60" inputmode="numeric">
+      <label class="field__label">Pause nach Block (s)</label>
+      <input type="number" class="input tabular-nums" data-block-field="restAfterBlockSec" min="0" max="600" value="60" inputmode="numeric">
     </div>
   </div>
 
-  <div class="field">
-    <label class="field__label">Notiz / Gewicht (optional)</label>
-    <input type="text" class="input" data-field="note" value="" placeholder="z. B. 12 kg Kurzhantel">
+  <!-- Typ-spezifische Einstellungen: HIIT (.editor-block-settings--hiit)
+  <div class="editor-block-settings editor-block-settings--hiit">
+    <div class="field"><label class="field__label">Arbeit (s)</label><input type="number" class="input tabular-nums" data-block-field="workSec" min="0" max="600" value="90" inputmode="numeric"></div>
+    <div class="field"><label class="field__label">Pause (s)</label><input type="number" class="input tabular-nums" data-block-field="restSec" min="0" max="300" value="30" inputmode="numeric"></div>
+    <div class="field"><label class="field__label">Runden</label><input type="number" class="input tabular-nums" data-block-field="rounds" min="1" max="20" value="1" inputmode="numeric"></div>
+    <div class="field"><label class="field__label">Pause danach (s)</label><input type="number" class="input tabular-nums" data-block-field="restAfterBlockSec" min="0" max="600" value="60" inputmode="numeric"></div>
   </div>
-</div>
+  -->
+
+  <div class="editor-block-exercises">
+    <!-- Übungszeilen im Block (.editor-exercise-item mit data-block-index & data-exercise-index) -->
+    <div class="editor-exercise-item" data-block-index="0" data-exercise-index="0">
+      <div class="editor-exercise-item__head">
+        <span class="editor-ex-index tabular-nums">Übung 1</span>
+        <div class="editor-exercise-item__controls">
+          <button type="button" class="icon-btn icon-btn--sm" data-action="move-up" aria-label="Übung nach oben">↑</button>
+          <button type="button" class="icon-btn icon-btn--sm" data-action="move-down" aria-label="Übung nach unten">↓</button>
+          <button type="button" class="icon-btn icon-btn--sm" data-action="remove" aria-label="Übung entfernen">✕</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label">Übungsname *</label>
+        <input type="text" class="input" data-field="name" value="Liegestütze" placeholder="z. B. Kniebeugen" required>
+      </div>
+
+      <div class="segmented" role="group" aria-label="Übungsmodus">
+        <button type="button" class="segmented__btn is-active" data-field="mode" data-mode="reps" aria-pressed="true">Wiederholungen</button>
+        <button type="button" class="segmented__btn" data-field="mode" data-mode="time" aria-pressed="false">Zeit (Sek.)</button>
+      </div>
+
+      <!-- HIIT: 3 Spalten (.editor-exercise-item__nums); AMRAP: optional 2 Spalten (.editor-exercise-item__nums--2) oder nur Ziel -->
+      <div class="editor-exercise-item__nums">
+        <div class="field">
+          <label class="field__label">Sätze</label>
+          <input type="number" class="input tabular-nums" data-field="sets" min="1" max="20" value="1" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label class="field__label" data-target-label>Wdh.</label>
+          <input type="number" class="input tabular-nums" data-field="target" min="1" max="600" value="10" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label class="field__label">Pause (s)</label>
+          <input type="number" class="input tabular-nums" data-field="restSec" min="0" max="600" value="30" inputmode="numeric">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label">Notiz / Hinweis (optional)</label>
+        <input type="text" class="input" data-field="note" value="" placeholder="z. B. +1 pro Runde, 12 kg Kurzhantel">
+      </div>
+    </div>
+
+    <button type="button" class="btn btn--dashed btn--sm btn--block" data-block-action="add-exercise" data-block-index="0">
+      + Übung in diesem Block
+    </button>
+  </div>
+</article>
 ```
 
 ### 5.4 Player-Set-Pill (in `#player-sets-grid`)
@@ -295,7 +376,32 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
 ```
 *(Zustände: offen = nur `.set-pill` + `aria-pressed="false"`; aktuell laufender Satz im Auto-Ablauf = `.set-pill.is-current` + `aria-pressed="false"`; erledigter Satz = `.set-pill.is-done` + `aria-pressed="true"`. Bei `mode === "time"` z. B. `45 Sek.`.)*
 
-### 5.4b Player-Queue-Item (in `#player-queue-list`)
+### 5.4b Player-AMRAP-Exercise-Row (in `#player-amrap-exercises-list`)
+```html
+<li class="amrap-ex-row">
+  <span class="amrap-ex-row__num tabular-nums">1</span>
+  <div class="amrap-ex-row__body">
+    <span class="amrap-ex-row__name">Burpees</span>
+    <span class="amrap-ex-row__note">+1 Wdh. jede Runde</span>
+  </div>
+  <span class="amrap-ex-row__target tabular-nums">5 Wdh.</span>
+</li>
+```
+*(Hinweis: `.amrap-ex-row__note` weglassen wenn keine Notiz vorhanden.)*
+
+### 5.4c Player-Queue-Item & Block-Trennüberschrift (in `#player-queue-list`)
+**Optionale Block-Trennüberschrift (bei Multi-Block-Workouts):**
+```html
+<li class="player-queue-block-header" data-block-type="hiit">
+  <span class="player-queue-block-header__left">
+    <span class="badge badge--hiit">HIIT</span>
+    <span class="player-queue-block-header__title">Block 2 · 90s Intervall</span>
+  </span>
+  <span class="player-queue-block-header__meta tabular-nums">90s / 30s</span>
+</li>
+```
+
+**Kommendes Übungs-Item:**
 ```html
 <li class="player-queue-list__entry">
   <button
@@ -312,7 +418,7 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
   </button>
 </li>
 ```
-*(Hinweise: `.is-next` nur am ersten verbleibenden Item (`exerciseIndex === currentExerciseIndex + 1`); `.player-queue-item__note` weglassen wenn keine Notiz vorhanden. Bei `mode === "time"` bzw. aktivem Tabata-Preset in `.player-queue-item__meta` z. B. `45 Sek.` oder `3 × 45 Sek.` anzeigen.)*
+*(Hinweise: `.is-next` nur am ersten verbleibenden Item; `.player-queue-item__note` weglassen wenn keine Notiz vorhanden. Bei `mode === "time"` bzw. aktivem Tabata-Preset in `.player-queue-item__meta` z. B. `45 Sek.` oder `3 × 45 Sek.` anzeigen.)*
 
 ### 5.5 Import-Preview-Exercise (in `#import-preview-exercises`) & File-Card (in `#import-files-list`)
 **Text-Vorschau-Zeile:**

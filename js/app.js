@@ -7,10 +7,13 @@ import {
   DIFFICULTY_LABELS,
   EFFORT_META,
   SOURCE_LABELS,
+  createBlock,
   createExercise,
   estimateWorkoutDuration,
   formatExercisePrescription,
   formatExerciseTargetUnit,
+  getWorkoutBlocks,
+  hasStructuredBlocks,
 } from './models.js';
 import { WorkoutStore } from './store.js';
 import {
@@ -26,7 +29,7 @@ import {
   DEFAULT_PLAYER_TIMING,
   TabataFlowEngine,
   formatTimingSummary,
-  resolveExerciseDurations,
+  resolveStepDurations,
 } from './player-flow.js';
 import {
   downloadTextFile,
@@ -63,7 +66,7 @@ const appState = {
   categoryFilter: 'all',
   sortBy: 'recent',
   activeDetailWorkoutId: null,
-  editorExercises: [],
+  editorBlocks: [],
   editorDurationTouched: false,
   editorReturnView: 'workouts',
   importActiveTab: 'text',
@@ -556,50 +559,136 @@ function openWorkoutDetail(workoutId) {
     notesWrap.hidden = true;
   }
 
+  const blocksListEl = $('detail-blocks-list');
   const listEl = $('detail-exercises-list');
-  if (workout.exercises.length === 0) {
-    listEl.innerHTML = `
+
+  const renderDetailExerciseRow = (ex, idx, block = null) => {
+    const isAmrap = block && block.type === 'amrap';
+    const isHiitFixed = block && block.type === 'hiit' && block.workSec > 0;
+    const prescText = isAmrap
+      ? formatExerciseTargetUnit(ex)
+      : isHiitFixed
+        ? `${block.workSec} Sek.`
+        : formatExercisePrescription(ex);
+    const restBadge = isAmrap
+      ? ''
+      : isHiitFixed
+        ? block.restSec > 0
+          ? `<span class="badge badge--neutral">Pause ${escapeHtml(block.restSec)}s</span>`
+          : `<span class="badge badge--neutral">Ohne Pause</span>`
+        : ex.restSec > 0
+          ? `<span class="badge badge--neutral">Pause ${escapeHtml(ex.restSec)}s</span>`
+          : `<span class="badge badge--neutral">Ohne Pause</span>`;
+    const noteHtml = ex.note
+      ? `<p class="exercise-row__note">${escapeHtml(ex.note)}</p>`
+      : '';
+    return `
       <li class="exercise-row">
-        <span class="exercise-row__num">—</span>
+        <span class="exercise-row__num tabular-nums">${idx + 1}</span>
         <div class="exercise-row__body">
-          <span class="exercise-row__name">Noch keine Übungen eingetragen</span>
-          <p class="exercise-row__note">Tippe auf „Bearbeiten“, um Übungen hinzuzufügen.</p>
+          <span class="exercise-row__name">${escapeHtml(ex.name)}</span>
+          <div class="exercise-row__meta tabular-nums">
+            <span class="badge badge--primary">${escapeHtml(prescText)}</span>
+            ${restBadge}
+          </div>
+          ${noteHtml}
         </div>
       </li>
     `;
-  } else {
-    listEl.innerHTML = workout.exercises
-      .map((ex, idx) => {
-        const restBadge =
-          ex.restSec > 0
-            ? `<span class="badge badge--neutral">Pause ${escapeHtml(ex.restSec)}s</span>`
-            : `<span class="badge badge--neutral">Ohne Pause</span>`;
-        const noteHtml = ex.note
-          ? `<p class="exercise-row__note">${escapeHtml(ex.note)}</p>`
-          : '';
+  };
+
+  if (hasStructuredBlocks(workout)) {
+    const blocks = getWorkoutBlocks(workout);
+    listEl.hidden = true;
+    listEl.innerHTML = '';
+    blocksListEl.hidden = false;
+
+    blocksListEl.innerHTML = blocks
+      .map((block, bIdx) => {
+        const isAmrap = block.type === 'amrap';
+        const badgeCls = isAmrap ? 'badge--amrap' : 'badge--hiit';
+        const badgeLabel = isAmrap ? 'AMRAP' : 'HIIT';
+        const metaSpans = [];
+        if (isAmrap) {
+          metaSpans.push(`<span>${escapeHtml(block.durationMin)} Min. AMRAP</span>`);
+        } else {
+          if (block.workSec > 0) {
+            metaSpans.push(
+              `<span>${escapeHtml(block.workSec)}s Arbeit · ${escapeHtml(block.restSec)}s Pause</span>`
+            );
+          } else {
+            metaSpans.push(`<span>Individuelle Übungszeiten</span>`);
+          }
+          const rLabel = block.rounds === 1 ? '1 Runde' : `${block.rounds} Runden`;
+          metaSpans.push(`<span>${escapeHtml(rLabel)}</span>`);
+        }
+        if (bIdx < blocks.length - 1 && block.restAfterBlockSec > 0) {
+          metaSpans.push(`<span>Pause danach: ${escapeHtml(block.restAfterBlockSec)}s</span>`);
+        }
+
+        const titleDisplay = block.title.toLowerCase().startsWith('block ')
+          ? block.title
+          : `Block ${bIdx + 1} · ${block.title}`;
+
+        const rowsHtml = (block.exercises || [])
+          .map((ex, eIdx) => renderDetailExerciseRow(ex, eIdx, block))
+          .join('');
+
         return `
-          <li class="exercise-row">
-            <span class="exercise-row__num tabular-nums">${idx + 1}</span>
-            <div class="exercise-row__body">
-              <span class="exercise-row__name">${escapeHtml(ex.name)}</span>
-              <div class="exercise-row__meta tabular-nums">
-                <span class="badge badge--primary">${escapeHtml(formatExercisePrescription(ex))}</span>
-                ${restBadge}
+          <article class="detail-block-card" data-block-type="${escapeHtml(block.type)}">
+            <div class="detail-block-card__head">
+              <div class="detail-block-card__top">
+                <span class="badge ${badgeCls}">${badgeLabel}</span>
+                <h3 class="detail-block-card__title">${escapeHtml(titleDisplay)}</h3>
               </div>
-              ${noteHtml}
+              <div class="detail-block-card__meta tabular-nums">
+                ${metaSpans.join('')}
+              </div>
             </div>
-          </li>
+            <ol class="exercise-list">${rowsHtml}</ol>
+          </article>
         `;
       })
       .join('');
+  } else {
+    blocksListEl.hidden = true;
+    blocksListEl.innerHTML = '';
+    listEl.hidden = false;
+
+    if (workout.exercises.length === 0) {
+      listEl.innerHTML = `
+        <li class="exercise-row">
+          <span class="exercise-row__num">—</span>
+          <div class="exercise-row__body">
+            <span class="exercise-row__name">Noch keine Übungen eingetragen</span>
+            <p class="exercise-row__note">Tippe auf „Bearbeiten“, um Übungen hinzuzufügen.</p>
+          </div>
+        </li>
+      `;
+    } else {
+      listEl.innerHTML = workout.exercises
+        .map((ex, idx) => renderDetailExerciseRow(ex, idx, null))
+        .join('');
+    }
   }
 
   navigateTo('detail');
 }
 
 // ============================================================================
-// VIEW 3: Workout-Editor
+// VIEW 3: Workout-Editor (Block-Builder: AMRAP + HIIT / Intervall)
 // ============================================================================
+
+function makeBlankEditorExercise(mode = 'reps') {
+  const ex = createExercise({
+    mode,
+    sets: 1,
+    target: mode === 'time' ? 45 : 12,
+    restSec: mode === 'time' ? 15 : 60,
+  });
+  ex.name = '';
+  return ex;
+}
 
 function openWorkoutEditor({ workout = null, isNewFromDraft = false, returnView = 'workouts' } = {}) {
   appState.editorReturnView = returnView;
@@ -619,110 +708,256 @@ function openWorkoutEditor({ workout = null, isNewFromDraft = false, returnView 
   $('editor-source').value = workout ? workout.source : 'manual';
   $('editor-notes').value = workout ? workout.notes || '' : '';
 
-  if (workout && Array.isArray(workout.exercises) && workout.exercises.length > 0) {
-    appState.editorExercises = workout.exercises.map((ex) => ({ ...createExercise(ex) }));
-  } else {
-    appState.editorExercises = [
-      createExercise({ name: '', mode: 'reps', sets: 3, target: 12, restSec: 60, note: '' }),
+  if (workout && Array.isArray(workout.blocks) && workout.blocks.length > 0) {
+    appState.editorBlocks = workout.blocks.map((b) => createBlock(b));
+  } else if (workout && Array.isArray(workout.exercises) && workout.exercises.length > 0) {
+    appState.editorBlocks = [
+      createBlock({
+        type: 'hiit',
+        title: 'Hauptteil',
+        workSec: 0,
+        restSec: 30,
+        rounds: 1,
+        restAfterBlockSec: 60,
+        exercises: workout.exercises.map((ex) => createExercise(ex)),
+      }),
     ];
-    appState.editorExercises[0].name = '';
+  } else {
+    appState.editorBlocks = [
+      createBlock({
+        type: 'hiit',
+        title: 'Hauptteil',
+        workSec: 0,
+        restSec: 30,
+        rounds: 1,
+        restAfterBlockSec: 60,
+        exercises: [makeBlankEditorExercise('reps')],
+      }),
+    ];
+    appState.editorBlocks[0].exercises[0].name = '';
   }
 
+  const flatEx = appState.editorBlocks.flatMap((b) => b.exercises);
   $('editor-duration').value = String(
     workout && workout.durationMin
       ? workout.durationMin
-      : estimateWorkoutDuration(appState.editorExercises)
+      : estimateWorkoutDuration(flatEx, appState.editorBlocks)
   );
 
-  renderEditorExercises();
+  renderEditorBlocks();
   navigateTo('editor');
   $('editor-title')?.focus();
 }
 
-function syncEditorExercisesFromDom() {
-  const rows = document.querySelectorAll('#editor-exercises-list .editor-exercise-item');
-  rows.forEach((row) => {
-    const idx = Number.parseInt(row.dataset.exerciseIndex, 10);
-    const ex = appState.editorExercises[idx];
-    if (!ex) return;
+function syncEditorBlocksFromDom() {
+  const blockCards = document.querySelectorAll('#editor-blocks-list .editor-block-card');
+  blockCards.forEach((card) => {
+    const bIdx = Number.parseInt(card.dataset.blockIndex, 10);
+    const block = appState.editorBlocks[bIdx];
+    if (!block) return;
 
-    const nameInput = row.querySelector('[data-field="name"]');
-    const setsInput = row.querySelector('[data-field="sets"]');
-    const targetInput = row.querySelector('[data-field="target"]');
-    const restInput = row.querySelector('[data-field="restSec"]');
-    const noteInput = row.querySelector('[data-field="note"]');
+    const titleInput = card.querySelector('[data-block-field="title"]');
+    const durInput = card.querySelector('[data-block-field="durationMin"]');
+    const workInput = card.querySelector('[data-block-field="workSec"]');
+    const restInput = card.querySelector('[data-block-field="restSec"]');
+    const roundsInput = card.querySelector('[data-block-field="rounds"]');
+    const restAfterInput = card.querySelector('[data-block-field="restAfterBlockSec"]');
 
-    if (nameInput) ex.name = nameInput.value;
-    if (setsInput) ex.sets = Number.parseInt(setsInput.value, 10) || 1;
-    if (targetInput) ex.target = Number.parseInt(targetInput.value, 10) || 1;
-    if (restInput) ex.restSec = Math.max(0, Number.parseInt(restInput.value, 10) || 0);
-    if (noteInput) ex.note = noteInput.value;
+    if (titleInput) block.title = titleInput.value;
+    if (durInput) block.durationMin = Math.max(1, Number.parseInt(durInput.value, 10) || 10);
+    if (workInput) block.workSec = Math.max(0, Number.parseInt(workInput.value, 10) || 0);
+    if (restInput) block.restSec = Math.max(0, Number.parseInt(restInput.value, 10) || 0);
+    if (roundsInput) block.rounds = Math.max(1, Number.parseInt(roundsInput.value, 10) || 1);
+    if (restAfterInput) {
+      block.restAfterBlockSec = Math.max(0, Number.parseInt(restAfterInput.value, 10) || 0);
+    }
+
+    const exRows = card.querySelectorAll('.editor-exercise-item');
+    exRows.forEach((row) => {
+      const eIdx = Number.parseInt(row.dataset.exerciseIndex, 10);
+      const ex = block.exercises[eIdx];
+      if (!ex) return;
+
+      const nameInput = row.querySelector('[data-field="name"]');
+      const setsInput = row.querySelector('[data-field="sets"]');
+      const targetInput = row.querySelector('[data-field="target"]');
+      const exRestInput = row.querySelector('[data-field="restSec"]');
+      const noteInput = row.querySelector('[data-field="note"]');
+
+      if (nameInput) ex.name = nameInput.value;
+      if (setsInput) ex.sets = Math.max(1, Number.parseInt(setsInput.value, 10) || 1);
+      if (targetInput) ex.target = Math.max(1, Number.parseInt(targetInput.value, 10) || 1);
+      if (exRestInput) ex.restSec = Math.max(0, Number.parseInt(exRestInput.value, 10) || 0);
+      if (noteInput) ex.note = noteInput.value;
+    });
   });
 }
 
 function maybeUpdateEstimatedDuration() {
   if (appState.editorDurationTouched) return;
-  const est = estimateWorkoutDuration(appState.editorExercises);
+  const flatEx = appState.editorBlocks.flatMap((b) => b.exercises);
+  const est = estimateWorkoutDuration(flatEx, appState.editorBlocks);
   $('editor-duration').value = String(est);
 }
 
-function renderEditorExercises() {
-  const listEl = $('editor-exercises-list');
+function renderEditorBlocks() {
+  const listEl = $('editor-blocks-list');
   const countEl = $('editor-exercises-count');
   const emptyHint = $('editor-exercises-empty');
 
-  const count = appState.editorExercises.length;
-  countEl.textContent = count === 1 ? '1 Übung' : `${count} Übungen`;
-  emptyHint.hidden = count > 0;
+  const blockCount = appState.editorBlocks.length;
+  const totalExercises = appState.editorBlocks.reduce((sum, b) => sum + b.exercises.length, 0);
+  const showBlockCount =
+    blockCount > 1 || appState.editorBlocks.some((b) => b.type === 'amrap');
 
-  listEl.innerHTML = appState.editorExercises
-    .map((ex, idx) => {
-      const isTime = ex.mode === 'time';
-      const targetLabel = isTime ? 'Zeit (s)' : 'Wdh.';
-      const upDisabled = idx === 0 ? ' disabled' : '';
-      const downDisabled = idx === count - 1 ? ' disabled' : '';
+  if (showBlockCount) {
+    const bWord = blockCount === 1 ? 'Block' : 'Blöcke';
+    const eWord = totalExercises === 1 ? 'Übung' : 'Übungen';
+    countEl.textContent = `${blockCount} ${bWord} · ${totalExercises} ${eWord}`;
+  } else {
+    countEl.textContent = totalExercises === 1 ? '1 Übung' : `${totalExercises} Übungen`;
+  }
+  emptyHint.hidden = totalExercises > 0;
+
+  listEl.innerHTML = appState.editorBlocks
+    .map((block, bIdx) => {
+      const isAmrap = block.type === 'amrap';
+      const upDisabled = bIdx === 0 ? ' disabled' : '';
+      const downDisabled = bIdx === blockCount - 1 ? ' disabled' : '';
+      const exCount = block.exercises.length;
+
+      const settingsHtml = isAmrap
+        ? `
+          <div class="editor-block-settings editor-block-settings--amrap">
+            <div class="field">
+              <label class="field__label" for="blk-dur-${bIdx}">AMRAP-Dauer (Min.)</label>
+              <input id="blk-dur-${bIdx}" type="number" class="input tabular-nums" data-block-field="durationMin" min="1" max="120" value="${escapeHtml(block.durationMin)}" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="blk-restafter-${bIdx}">Pause nach Block (s)</label>
+              <input id="blk-restafter-${bIdx}" type="number" class="input tabular-nums" data-block-field="restAfterBlockSec" min="0" max="600" value="${escapeHtml(block.restAfterBlockSec)}" inputmode="numeric">
+            </div>
+          </div>
+        `
+        : `
+          <div class="editor-block-settings editor-block-settings--hiit">
+            <div class="field">
+              <label class="field__label" for="blk-work-${bIdx}">Arbeit (s)</label>
+              <input id="blk-work-${bIdx}" type="number" class="input tabular-nums" data-block-field="workSec" min="0" max="600" value="${escapeHtml(block.workSec)}" placeholder="0 = Übung" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="blk-rest-${bIdx}">Pause (s)</label>
+              <input id="blk-rest-${bIdx}" type="number" class="input tabular-nums" data-block-field="restSec" min="0" max="300" value="${escapeHtml(block.restSec)}" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="blk-rounds-${bIdx}">Runden</label>
+              <input id="blk-rounds-${bIdx}" type="number" class="input tabular-nums" data-block-field="rounds" min="1" max="20" value="${escapeHtml(block.rounds)}" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="blk-restafter-${bIdx}">Pause danach (s)</label>
+              <input id="blk-restafter-${bIdx}" type="number" class="input tabular-nums" data-block-field="restAfterBlockSec" min="0" max="600" value="${escapeHtml(block.restAfterBlockSec)}" inputmode="numeric">
+            </div>
+          </div>
+        `;
+
+      const exercisesHtml = block.exercises
+        .map((ex, eIdx) => {
+          const isTime = ex.mode === 'time';
+          const targetLabel = isTime ? 'Zeit (s)' : 'Wdh.';
+          const exUpDisabled = eIdx === 0 ? ' disabled' : '';
+          const exDownDisabled = eIdx === exCount - 1 ? ' disabled' : '';
+
+          const numsHtml = isAmrap
+            ? `
+              <div class="editor-exercise-item__nums--2">
+                <div class="field">
+                  <label class="field__label" for="ex-target-${bIdx}-${eIdx}" data-target-label>${escapeHtml(targetLabel)}</label>
+                  <input id="ex-target-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="target" min="1" max="3600" value="${escapeHtml(ex.target)}" inputmode="numeric">
+                </div>
+                <div class="field">
+                  <label class="field__label" for="ex-note-${bIdx}-${eIdx}">Notiz (optional)</label>
+                  <input id="ex-note-${bIdx}-${eIdx}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="z. B. +1 pro Runde">
+                </div>
+              </div>
+            `
+            : `
+              <div class="editor-exercise-item__nums">
+                <div class="field">
+                  <label class="field__label" for="ex-sets-${bIdx}-${eIdx}">Sätze</label>
+                  <input id="ex-sets-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="sets" min="1" max="20" value="${escapeHtml(ex.sets)}" inputmode="numeric">
+                </div>
+                <div class="field">
+                  <label class="field__label" for="ex-target-${bIdx}-${eIdx}" data-target-label>${escapeHtml(targetLabel)}</label>
+                  <input id="ex-target-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="target" min="1" max="3600" value="${escapeHtml(ex.target)}" inputmode="numeric">
+                </div>
+                <div class="field">
+                  <label class="field__label" for="ex-rest-${bIdx}-${eIdx}">Pause (s)</label>
+                  <input id="ex-rest-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="restSec" min="0" max="600" value="${escapeHtml(ex.restSec)}" inputmode="numeric">
+                </div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="ex-note-${bIdx}-${eIdx}">Notiz / Hinweis (optional)</label>
+                <input id="ex-note-${bIdx}-${eIdx}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="z. B. 12 kg Kurzhantel">
+              </div>
+            `;
+
+          return `
+            <div class="editor-exercise-item" data-block-index="${bIdx}" data-exercise-index="${eIdx}">
+              <div class="editor-exercise-item__head">
+                <span class="editor-ex-index tabular-nums">Übung ${eIdx + 1}</span>
+                <div class="editor-exercise-item__controls">
+                  <button type="button" class="icon-btn icon-btn--sm" data-action="move-up" aria-label="Übung nach oben"${exUpDisabled}>↑</button>
+                  <button type="button" class="icon-btn icon-btn--sm" data-action="move-down" aria-label="Übung nach unten"${exDownDisabled}>↓</button>
+                  <button type="button" class="icon-btn icon-btn--sm" data-action="remove" aria-label="Übung entfernen">✕</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="ex-name-${bIdx}-${eIdx}">Übungsname *</label>
+                <input id="ex-name-${bIdx}-${eIdx}" type="text" class="input" data-field="name" value="${escapeHtml(ex.name)}" placeholder="z. B. Kniebeugen" required>
+              </div>
+
+              <div class="segmented" role="group" aria-label="Übungsmodus">
+                <button type="button" class="segmented__btn${!isTime ? ' is-active' : ''}" data-field="mode" data-mode="reps" aria-pressed="${!isTime}">Wiederholungen</button>
+                <button type="button" class="segmented__btn${isTime ? ' is-active' : ''}" data-field="mode" data-mode="time" aria-pressed="${isTime}">Zeit (Sek.)</button>
+              </div>
+
+              ${numsHtml}
+            </div>
+          `;
+        })
+        .join('');
 
       return `
-        <div class="editor-exercise-item" data-exercise-index="${idx}">
-          <div class="editor-exercise-item__head">
-            <span class="editor-ex-index tabular-nums">Übung ${idx + 1}</span>
+        <article class="editor-block-card" data-block-index="${bIdx}" data-block-type="${escapeHtml(block.type)}">
+          <div class="editor-block-card__head">
+            <span class="editor-block-index tabular-nums">Block ${bIdx + 1}</span>
             <div class="editor-exercise-item__controls">
-              <button type="button" class="icon-btn icon-btn--sm" data-action="move-up" aria-label="Übung nach oben"${upDisabled}>↑</button>
-              <button type="button" class="icon-btn icon-btn--sm" data-action="move-down" aria-label="Übung nach unten"${downDisabled}>↓</button>
-              <button type="button" class="icon-btn icon-btn--sm" data-action="remove" aria-label="Übung entfernen">✕</button>
+              <button type="button" class="icon-btn icon-btn--sm" data-block-action="move-up" data-block-index="${bIdx}" aria-label="Block nach oben"${upDisabled}>↑</button>
+              <button type="button" class="icon-btn icon-btn--sm" data-block-action="move-down" data-block-index="${bIdx}" aria-label="Block nach unten"${downDisabled}>↓</button>
+              <button type="button" class="icon-btn icon-btn--sm" data-block-action="remove" data-block-index="${bIdx}" aria-label="Block entfernen">✕</button>
             </div>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Block-Typ">
+            <button type="button" class="segmented__btn${isAmrap ? ' is-active' : ''}" data-block-field="type" data-value="amrap" aria-pressed="${isAmrap}">AMRAP</button>
+            <button type="button" class="segmented__btn${!isAmrap ? ' is-active' : ''}" data-block-field="type" data-value="hiit" aria-pressed="${!isAmrap}">HIIT / Intervall</button>
           </div>
 
           <div class="field">
-            <label class="field__label" for="ex-name-${idx}">Übungsname *</label>
-            <input id="ex-name-${idx}" type="text" class="input" data-field="name" value="${escapeHtml(ex.name)}" placeholder="z. B. Kniebeugen" required>
+            <label class="field__label" for="blk-title-${bIdx}">Block-Titel</label>
+            <input id="blk-title-${bIdx}" type="text" class="input" data-block-field="title" value="${escapeHtml(block.title)}" placeholder="z. B. Warmup AMRAP oder 90s Intervall">
           </div>
 
-          <div class="segmented" role="group" aria-label="Übungsmodus">
-            <button type="button" class="segmented__btn${!isTime ? ' is-active' : ''}" data-field="mode" data-mode="reps" aria-pressed="${!isTime}">Wiederholungen</button>
-            <button type="button" class="segmented__btn${isTime ? ' is-active' : ''}" data-field="mode" data-mode="time" aria-pressed="${isTime}">Zeit (Sek.)</button>
-          </div>
+          ${settingsHtml}
 
-          <div class="editor-exercise-item__nums">
-            <div class="field">
-              <label class="field__label" for="ex-sets-${idx}">Sätze</label>
-              <input id="ex-sets-${idx}" type="number" class="input tabular-nums" data-field="sets" min="1" max="20" value="${escapeHtml(ex.sets)}" inputmode="numeric">
-            </div>
-            <div class="field">
-              <label class="field__label" for="ex-target-${idx}" data-target-label>${escapeHtml(targetLabel)}</label>
-              <input id="ex-target-${idx}" type="number" class="input tabular-nums" data-field="target" min="1" max="3600" value="${escapeHtml(ex.target)}" inputmode="numeric">
-            </div>
-            <div class="field">
-              <label class="field__label" for="ex-rest-${idx}">Pause (s)</label>
-              <input id="ex-rest-${idx}" type="number" class="input tabular-nums" data-field="restSec" min="0" max="600" value="${escapeHtml(ex.restSec)}" inputmode="numeric">
-            </div>
+          <div class="editor-block-exercises">
+            ${exercisesHtml}
+            <button type="button" class="btn btn--dashed btn--sm btn--block" data-block-action="add-exercise" data-block-index="${bIdx}">
+              + Übung in diesem Block
+            </button>
           </div>
-
-          <div class="field">
-            <label class="field__label" for="ex-note-${idx}">Notiz / Gewicht (optional)</label>
-            <input id="ex-note-${idx}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="z. B. 12 kg Kurzhantel">
-          </div>
-        </div>
+        </article>
       `;
     })
     .join('');
@@ -732,7 +967,7 @@ function renderEditorExercises() {
 
 function handleEditorSubmit(event) {
   event.preventDefault();
-  syncEditorExercisesFromDom();
+  syncEditorBlocksFromDom();
 
   const titleInput = $('editor-title');
   const titleError = $('editor-title-error');
@@ -750,20 +985,33 @@ function handleEditorSubmit(event) {
   titleError.hidden = true;
   titleError.textContent = '';
 
-  const validExercises = appState.editorExercises
-    .filter((ex) => String(ex.name || '').trim().length > 0)
-    .map((ex) => createExercise(ex));
+  const validBlocks = appState.editorBlocks
+    .map((block) => {
+      const validEx = (block.exercises || [])
+        .filter((ex) => String(ex.name || '').trim().length > 0)
+        .map((ex) => createExercise(ex));
+      return createBlock({
+        ...block,
+        exercises: validEx,
+      });
+    })
+    .filter((b) => b.exercises.length > 0);
+
+  const validExercises = validBlocks.flatMap((b) => b.exercises);
 
   if (validExercises.length === 0) {
     $('editor-exercises-empty').hidden = false;
     showToast('Bitte füge mindestens eine Übung mit Namen hinzu.', 'error');
-    const firstNameInput = document.querySelector('#editor-exercises-list [data-field="name"]');
+    const firstNameInput = document.querySelector('#editor-blocks-list [data-field="name"]');
     firstNameInput?.focus();
     return;
   }
 
   const existingId = $('editor-workout-id').value.trim() || undefined;
   const durationVal = Number.parseInt($('editor-duration').value, 10);
+  const saveStructured =
+    validBlocks.length > 1 ||
+    validBlocks.some((b) => b.type === 'amrap' || b.workSec > 0 || b.rounds > 1);
 
   try {
     const saved = store.saveWorkout({
@@ -771,11 +1019,13 @@ function handleEditorSubmit(event) {
       title,
       category: $('editor-category').value,
       difficulty: $('editor-difficulty').value,
-      durationMin: Number.isFinite(durationVal) && durationVal > 0
-        ? durationVal
-        : estimateWorkoutDuration(validExercises),
+      durationMin:
+        Number.isFinite(durationVal) && durationVal > 0
+          ? durationVal
+          : estimateWorkoutDuration(validExercises, saveStructured ? validBlocks : null),
       source: $('editor-source').value,
       notes: $('editor-notes').value.trim(),
+      blocks: saveStructured ? validBlocks : undefined,
       exercises: validExercises,
     });
 
@@ -917,8 +1167,8 @@ function handlePhaseTimerComplete() {
   const engine = playerState.engine;
   if (!playerState.active || !engine) return;
 
-  // In manual mode, completing a time-based exercise countdown checks off the next set
-  if (!engine.timing.autoFlow && engine.phase === 'work') {
+  // In manual mode, completing a time-based HIIT exercise countdown checks off the next set
+  if (!engine.timing.autoFlow && engine.phase === 'work' && engine.getCurrentBlockType() !== 'amrap') {
     const flags = engine.completedSets[engine.exIndex] || [];
     const nextUnchecked = flags.findIndex((done) => !done);
     if (nextUnchecked >= 0) {
@@ -969,13 +1219,15 @@ function applyPlayerTransition(transition, { skipAudio = false } = {}) {
   }
 
   // Start or reset countdown timer based on mode & phase
+  const currentStep = engine.getCurrentStep();
+  const isAmrapActive = currentStep && currentStep.kind === 'amrap';
   if (engine.phase === 'paused') {
     if (transition.event === 'jump-paused') {
       phaseTimer.reset(transition.durationSec || 0);
     } else {
       phaseTimer.pause();
     }
-  } else if (engine.timing.autoFlow && transition.durationSec > 0) {
+  } else if ((engine.timing.autoFlow || isAmrapActive) && transition.durationSec > 0) {
     phaseTimer.start(transition.durationSec);
   } else if (!engine.timing.autoFlow && engine.phase === 'rest' && transition.durationSec > 0) {
     phaseTimer.start(transition.durationSec);
@@ -990,10 +1242,22 @@ function renderPlayerProgressUi() {
   const engine = playerState.engine;
   if (!engine) return;
 
+  const step = engine.getCurrentStep();
   const { setsDone, setsTotal, exercisesTotal, pct } = engine.getProgress();
 
-  $('player-progress-text').textContent = `Übung ${engine.exIndex + 1} von ${exercisesTotal}`;
-  $('player-sets-progress').textContent = `${setsDone} / ${setsTotal} Sätze`;
+  if (engine.isMultiBlock && step && step.kind === 'amrap') {
+    $('player-progress-text').textContent = `Block ${step.blockIndex + 1} von ${engine.blocks.length}`;
+    const rLabel = step.amrapRounds === 1 ? '1 Runde' : `${step.amrapRounds} Runden`;
+    $('player-sets-progress').textContent = rLabel;
+  } else if (engine.isMultiBlock && step) {
+    $('player-progress-text').textContent =
+      `Block ${step.blockIndex + 1}/${engine.blocks.length} · Schritt ${engine.exIndex + 1} von ${exercisesTotal}`;
+    $('player-sets-progress').textContent = `${setsDone} / ${setsTotal} Sätze`;
+  } else {
+    $('player-progress-text').textContent = `Übung ${engine.exIndex + 1} von ${exercisesTotal}`;
+    $('player-sets-progress').textContent = `${setsDone} / ${setsTotal} Sätze`;
+  }
+
   $('player-progress-bar').setAttribute('aria-valuenow', String(pct));
   $('player-progress-fill').style.width = `${pct}%`;
 }
@@ -1003,53 +1267,95 @@ function renderPlayerState() {
   if (!engine || !playerState.workout) return;
 
   const viewEl = $('view-player');
-  const ex = engine.getCurrentExercise();
-  if (!ex) return;
+  const step = engine.getCurrentStep();
+  if (!step) return;
 
-  const totalEx = engine.exercises.length;
+  const ex = step.exercise;
+  const totalSteps = engine.steps.length;
   const effPhase = engine.getEffectivePhase();
   const displayPhase = engine.phase === 'complete' ? 'work' : engine.phase;
   const isPaused = engine.phase === 'paused';
   const autoFlow = engine.timing.autoFlow;
-  const durations = resolveExerciseDurations(ex, engine.timing);
+  const isAmrap = step.kind === 'amrap';
+  const durations = resolveStepDurations(step, engine.timing);
   const upNext = engine.getUpNextInfo();
 
   viewEl.dataset.phase = displayPhase;
+  viewEl.dataset.blockType = step.blockType;
   viewEl.dataset.autoflow = String(autoFlow);
 
-  // Phase Badge & Exercise Badge
-  let phaseBadgeText = 'LOS! · ÜBUNG';
+  // Phase Badge
+  let phaseBadgeText = isAmrap ? 'AMRAP · LOS!' : 'LOS! · ÜBUNG';
   if (isPaused) {
     phaseBadgeText = 'PAUSIERT';
   } else if (effPhase === 'prep') {
     phaseBadgeText = 'MACH DICH BEREIT';
   } else if (effPhase === 'rest') {
     phaseBadgeText = 'PAUSE';
-  } else if (!autoFlow) {
+  } else if (!autoFlow && !isAmrap) {
     phaseBadgeText = 'MANUELL · ÜBUNG';
   }
   $('player-phase-badge').textContent = phaseBadgeText;
 
-  if (effPhase === 'rest' && engine.nextExIndex !== null && engine.nextExIndex !== engine.exIndex) {
-    $('player-ex-badge').textContent = `Pause → Übung ${engine.nextExIndex + 1} / ${totalEx}`;
-  } else {
-    $('player-ex-badge').textContent = `Übung ${engine.exIndex + 1} / ${totalEx}`;
+  // Block Badge (#player-block-badge)
+  const blockBadgeEl = $('player-block-badge');
+  if (blockBadgeEl) {
+    if (engine.isMultiBlock) {
+      blockBadgeEl.hidden = false;
+      blockBadgeEl.className = `badge ${isAmrap ? 'badge--amrap' : 'badge--hiit'} tabular-nums`;
+      blockBadgeEl.textContent = `Block ${step.blockIndex + 1}/${engine.blocks.length} · ${
+        isAmrap ? 'AMRAP' : 'HIIT'
+      }`;
+    } else {
+      blockBadgeEl.hidden = true;
+    }
   }
 
-  // Exercise Head (Name, Target, Note)
+  // Exercise Badge (#player-ex-badge)
+  if (effPhase === 'rest' && engine.nextExIndex !== null && engine.nextExIndex !== engine.exIndex) {
+    const nextStep = engine.steps[engine.nextExIndex];
+    if (engine.isMultiBlock && nextStep && nextStep.blockIndex !== step.blockIndex) {
+      $('player-ex-badge').textContent = `Pause → Block ${nextStep.blockIndex + 1}/${engine.blocks.length}`;
+    } else {
+      $('player-ex-badge').textContent = `Pause → Übung ${engine.nextExIndex + 1} / ${totalSteps}`;
+    }
+  } else if (isAmrap) {
+    const exCount = step.amrapExercises.length;
+    $('player-ex-badge').textContent = exCount === 1 ? '1 Übung' : `${exCount} Übungen`;
+  } else if (engine.isMultiBlock) {
+    const roundSuffix = step.roundsTotal > 1 ? ` · R${step.roundNumber}/${step.roundsTotal}` : '';
+    $('player-ex-badge').textContent =
+      `Übung ${step.exerciseIndexInBlock + 1} / ${step.exercisesInBlock}${roundSuffix}`;
+  } else {
+    $('player-ex-badge').textContent = `Übung ${engine.exIndex + 1} / ${totalSteps}`;
+  }
+
+  // Exercise / Block Head (Name, Target, Note)
   const noteEl = $('player-ex-note');
   if (effPhase === 'rest') {
-    $('player-ex-name').textContent = 'Kurz durchatmen';
-    $('player-ex-target').textContent = `Satz ${engine.setIndex + 1} von ${ex.sets} geschafft`;
+    const nextStep = engine.nextExIndex !== null ? engine.steps[engine.nextExIndex] : null;
+    const isBlockPause = nextStep && nextStep.blockIndex !== step.blockIndex;
+    $('player-ex-name').textContent = isBlockPause ? 'Block-Pause' : 'Kurz durchatmen';
+    $('player-ex-target').textContent = isBlockPause
+      ? `${step.blockTitle} abgeschlossen!`
+      : `Satz ${engine.setIndex + 1} von ${step.setsCount} geschafft`;
+    noteEl.textContent = '';
+    noteEl.hidden = true;
+  } else if (isAmrap) {
+    $('player-ex-name').textContent = step.blockTitle;
+    $('player-ex-target').textContent =
+      `${step.durationMin} Min. — so viele Runden wie möglich`;
     noteEl.textContent = '';
     noteEl.hidden = true;
   } else {
     $('player-ex-name').textContent = ex.name;
-    const targetDesc =
-      ex.mode === 'time'
-        ? `${durations.workSec} Sek.`
-        : `Ziel: ${ex.target} Wdh.${autoFlow ? ` (${durations.workSec}s)` : ''}`;
-    $('player-ex-target').textContent = `Satz ${engine.setIndex + 1} von ${ex.sets} · ${targetDesc}`;
+    const isTimedWork = ex.mode === 'time' || step.blockWorkSec > 0 || engine.timing.preset !== 'exercise';
+    const targetDesc = isTimedWork
+      ? `${durations.workSec} Sek.`
+      : `Ziel: ${ex.target} Wdh.${autoFlow ? ` (${durations.workSec}s)` : ''}`;
+    const roundPrefix = step.roundsTotal > 1 ? `Runde ${step.roundNumber}/${step.roundsTotal} · ` : '';
+    $('player-ex-target').textContent =
+      `${roundPrefix}Satz ${engine.setIndex + 1} von ${step.setsCount} · ${targetDesc}`;
 
     if (ex.note) {
       noteEl.textContent = ex.note;
@@ -1064,11 +1370,11 @@ function renderPlayerState() {
   const intervalBox = $('player-interval-box');
   const restActions = $('player-rest-actions');
   const manualActions = $('player-manual-interval-actions');
-  const showIntervalBox = autoFlow || effPhase === 'rest' || ex.mode === 'time';
+  const showIntervalBox = autoFlow || isAmrap || effPhase === 'rest' || ex.mode === 'time' || step.blockWorkSec > 0;
 
   intervalBox.hidden = !showIntervalBox;
   restActions.hidden = effPhase !== 'rest';
-  manualActions.hidden = autoFlow || effPhase === 'rest' || ex.mode !== 'time';
+  manualActions.hidden = autoFlow || isAmrap || effPhase === 'rest' || (ex.mode !== 'time' && step.blockWorkSec === 0);
 
   if (showIntervalBox) {
     const shownSec = phaseTimer.isActive()
@@ -1082,72 +1388,88 @@ function renderPlayerState() {
     if (isPaused) {
       subtitle = 'Timer pausiert — tippe auf „Weiter“ zum Fortsetzen';
     } else if (effPhase === 'prep') {
-      subtitle = `Gleich startet: ${ex.name}`;
+      subtitle = `Gleich startet: ${isAmrap ? step.blockTitle : ex.name}`;
     } else if (effPhase === 'rest') {
       subtitle = `Als Nächstes: ${upNext.name}`;
-    } else if (!autoFlow && ex.mode === 'time') {
+    } else if (isAmrap) {
+      const rText = step.amrapRounds === 1 ? '1 Runde' : `${step.amrapRounds} Runden`;
+      subtitle = `AMRAP läuft · ${rText} geschafft`;
+    } else if (!autoFlow && (ex.mode === 'time' || step.blockWorkSec > 0)) {
       subtitle = phaseTimer.isRunning()
-        ? `Timer läuft · Satz ${engine.setIndex + 1} von ${ex.sets}`
+        ? `Timer läuft · Satz ${engine.setIndex + 1} von ${step.setsCount}`
         : `Timer starten oder Satz manuell abhaken`;
     } else {
       subtitle =
-        ex.mode === 'reps'
-          ? `Ziel: ${ex.target} Wdh. · Satz ${engine.setIndex + 1} von ${ex.sets}`
-          : `Durchhalten! Satz ${engine.setIndex + 1} von ${ex.sets}`;
+        ex.mode === 'reps' && step.blockWorkSec === 0 && engine.timing.preset === 'exercise'
+          ? `Ziel: ${ex.target} Wdh. · Satz ${engine.setIndex + 1} von ${step.setsCount}`
+          : `Durchhalten! Satz ${engine.setIndex + 1} von ${step.setsCount}`;
     }
     $('player-phase-subtitle').textContent = subtitle;
 
     if (!manualActions.hidden) {
+      const targetTimeSec = step.blockWorkSec > 0 ? step.blockWorkSec : ex.target;
       $('btn-interval-toggle').textContent = phaseTimer.isRunning()
         ? 'Timer pausieren'
-        : phaseTimer.getRemainingMs() > 0 && phaseTimer.getRemainingSec() < ex.target
+        : phaseTimer.getRemainingMs() > 0 && phaseTimer.getRemainingSec() < targetTimeSec
           ? 'Timer fortsetzen'
           : 'Timer starten';
     }
   }
 
-  // Render Interactive Set Progress Tiles (.set-pill / .is-current / .is-done)
+  // AMRAP Mode Panel (#player-amrap-panel)
+  const amrapPanel = $('player-amrap-panel');
+  if (amrapPanel) {
+    const showAmrapPanel = isAmrap && effPhase !== 'rest';
+    amrapPanel.hidden = !showAmrapPanel;
+    if (showAmrapPanel) {
+      renderPlayerAmrapPanel(step);
+    }
+  }
+
+  // Render Interactive Set Progress Tiles (.set-pill / .is-current / .is-done) for HIIT steps
   const setFlags = engine.completedSets[engine.exIndex] || [];
   const pillUnit =
-    ex.mode === 'time' || engine.timing.preset !== 'exercise'
+    ex.mode === 'time' || step.blockWorkSec > 0 || engine.timing.preset !== 'exercise'
       ? `${durations.workSec} Sek.`
       : formatExerciseTargetUnit(ex);
 
-  $('player-sets-grid').innerHTML = setFlags
-    .map((done, setIdx) => {
-      const isCurrent =
-        !done &&
-        setIdx === engine.setIndex &&
-        (effPhase === 'work' || effPhase === 'prep') &&
-        autoFlow;
-      const cls = ['set-pill'];
-      if (done) cls.push('is-done');
-      else if (isCurrent) cls.push('is-current');
+  $('player-sets-grid').innerHTML = isAmrap
+    ? ''
+    : setFlags
+        .map((done, setIdx) => {
+          const isCurrent =
+            !done &&
+            setIdx === engine.setIndex &&
+            (effPhase === 'work' || effPhase === 'prep') &&
+            autoFlow;
+          const cls = ['set-pill'];
+          if (done) cls.push('is-done');
+          else if (isCurrent) cls.push('is-current');
 
-      return `
-        <button
-          type="button"
-          class="${cls.join(' ')}"
-          data-set-index="${setIdx}"
-          aria-pressed="${done}">
-          <span class="set-pill__label">Satz ${setIdx + 1}</span>
-          <span class="set-pill__value tabular-nums">
-            <svg class="set-pill__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
-              <path d="M20 6 9 17l-5-5"/>
-            </svg>
-            <span>${escapeHtml(pillUnit)}</span>
-          </span>
-        </button>
-      `;
-    })
-    .join('');
+          return `
+            <button
+              type="button"
+              class="${cls.join(' ')}"
+              data-set-index="${setIdx}"
+              aria-pressed="${done}">
+              <span class="set-pill__label">Satz ${setIdx + 1}</span>
+              <span class="set-pill__value tabular-nums">
+                <svg class="set-pill__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <span>${escapeHtml(pillUnit)}</span>
+              </span>
+            </button>
+          `;
+        })
+        .join('');
 
   // Up Next Preview
   $('player-up-next-label').textContent = upNext.label;
   $('player-next-name').textContent = upNext.name;
   $('player-next-target').textContent = upNext.target;
 
-  // Upcoming Exercises Queue ("Weitere Übungen")
+  // Upcoming Exercises / Blocks Queue ("Weitere Übungen")
   renderPlayerQueue(engine);
 
   // Bottom Control Dock
@@ -1157,26 +1479,47 @@ function renderPlayerState() {
   pauseBtn.textContent = isPaused ? 'Weiter' : 'Pause';
   pauseBtn.setAttribute('aria-pressed', String(isPaused));
 
-  const isLastExercise = engine.exIndex === totalEx - 1;
-  $('player-next-btn-label').textContent = isLastExercise ? 'Abschließen' : 'Überspringen';
+  const isLastStep = engine.exIndex === totalSteps - 1;
+  $('player-next-btn-label').textContent = isLastStep ? 'Abschließen' : 'Überspringen';
   $('btn-player-next').setAttribute(
     'aria-label',
-    isLastExercise ? 'Workout abschließen' : 'Nächste Übung'
+    isLastStep ? 'Workout abschließen' : 'Nächster Schritt'
   );
 
   renderPlayerProgressUi();
 }
 
-function formatQueueExerciseMeta(exercise, timing) {
-  const sets = Math.max(1, Number(exercise.sets) || 1);
-  if (timing.preset !== 'exercise') {
-    const { workSec } = resolveExerciseDurations(exercise, timing);
-    return sets > 1 ? `${sets} × ${workSec} Sek.` : `${workSec} Sek.`;
+function renderPlayerAmrapPanel(step) {
+  const countEl = $('player-amrap-rounds-count');
+  const listEl = $('player-amrap-exercises-list');
+  const subBtn = $('btn-amrap-sub-round');
+
+  if (countEl) {
+    countEl.textContent =
+      step.amrapRounds === 1 ? '1 Runde' : `${step.amrapRounds} Runden`;
   }
-  if (exercise.mode === 'time') {
-    return sets > 1 ? `${sets} × ${exercise.target} Sek.` : `${exercise.target} Sek.`;
+  if (subBtn) {
+    subBtn.disabled = step.amrapRounds <= 0;
   }
-  return sets > 1 ? `${sets} × ${exercise.target} Wdh.` : `${exercise.target} Wdh.`;
+  if (listEl) {
+    listEl.innerHTML = (step.amrapExercises || [])
+      .map((ex, idx) => {
+        const noteHtml = ex.note
+          ? `<span class="amrap-ex-row__note">${escapeHtml(ex.note)}</span>`
+          : '';
+        return `
+          <li class="amrap-ex-row">
+            <span class="amrap-ex-row__num tabular-nums">${idx + 1}</span>
+            <div class="amrap-ex-row__body">
+              <span class="amrap-ex-row__name">${escapeHtml(ex.name)}</span>
+              ${noteHtml}
+            </div>
+            <span class="amrap-ex-row__target tabular-nums">${escapeHtml(formatExerciseTargetUnit(ex))}</span>
+          </li>
+        `;
+      })
+      .join('');
+  }
 }
 
 function renderPlayerQueue(engine) {
@@ -1185,11 +1528,10 @@ function renderPlayerQueue(engine) {
   const emptyEl = $('player-queue-empty');
   if (!countEl || !listEl || !emptyEl) return;
 
-  const startIdx = engine.exIndex + 1;
-  const remainingCount = Math.max(0, engine.exercises.length - startIdx);
+  const upcoming = engine.getUpcomingItems();
 
-  if (remainingCount === 0) {
-    countEl.textContent = 'Letzte Übung';
+  if (upcoming.length === 0) {
+    countEl.textContent = engine.getCurrentBlockType() === 'amrap' ? 'Letzter Block' : 'Letzte Übung';
     listEl.innerHTML = '';
     listEl.hidden = true;
     emptyEl.hidden = false;
@@ -1197,32 +1539,51 @@ function renderPlayerQueue(engine) {
   }
 
   countEl.textContent =
-    remainingCount === 1 ? 'Noch 1 Übung' : `Noch ${remainingCount} Übungen`;
+    upcoming.length === 1 ? 'Noch 1 Schritt' : `Noch ${upcoming.length} Übungen`;
+  if (!engine.isMultiBlock) {
+    countEl.textContent =
+      upcoming.length === 1 ? 'Noch 1 Übung' : `Noch ${upcoming.length} Übungen`;
+  }
   emptyEl.hidden = true;
   listEl.hidden = false;
 
   const htmlParts = [];
-  for (let idx = startIdx; idx < engine.exercises.length; idx += 1) {
-    const ex = engine.exercises[idx];
-    const isNext = idx === startIdx;
-    const meta = formatQueueExerciseMeta(ex, engine.timing);
-    const noteHtml = ex.note
-      ? `<span class="player-queue-item__note">${escapeHtml(ex.note)}</span>`
+  for (const item of upcoming) {
+    if (item.isBlockStart) {
+      const badgeCls = item.blockType === 'amrap' ? 'badge--amrap' : 'badge--hiit';
+      const badgeText = item.blockType === 'amrap' ? 'AMRAP' : 'HIIT';
+      const headerTitle = item.blockTitle.toLowerCase().startsWith('block ')
+        ? item.blockTitle
+        : `Block ${item.blockIndex + 1} · ${item.blockTitle}`;
+      htmlParts.push(`
+        <li class="player-queue-block-header" data-block-type="${escapeHtml(item.blockType)}">
+          <span class="player-queue-block-header__left">
+            <span class="badge ${badgeCls}">${badgeText}</span>
+            <span class="player-queue-block-header__title">${escapeHtml(headerTitle)}</span>
+          </span>
+          <span class="player-queue-block-header__meta tabular-nums">${escapeHtml(item.blockMeta)}</span>
+        </li>
+      `);
+    }
+
+    const noteHtml = item.note
+      ? `<span class="player-queue-item__note">${escapeHtml(item.note)}</span>`
       : '';
 
     htmlParts.push(`
       <li class="player-queue-list__entry">
         <button
           type="button"
-          class="player-queue-item${isNext ? ' is-next' : ''}"
+          class="player-queue-item${item.isNext ? ' is-next' : ''}"
           data-action="jump-exercise"
-          data-exercise-index="${idx}">
-          <span class="player-queue-item__num tabular-nums">${idx + 1}</span>
+          data-exercise-index="${item.stepIndex}"
+          data-block-index="${item.blockIndex}">
+          <span class="player-queue-item__num tabular-nums">${item.displayNum}</span>
           <span class="player-queue-item__body">
-            <span class="player-queue-item__name">${escapeHtml(ex.name)}</span>
+            <span class="player-queue-item__name">${escapeHtml(item.name)}</span>
             ${noteHtml}
           </span>
-          <span class="player-queue-item__meta tabular-nums">${escapeHtml(meta)}</span>
+          <span class="player-queue-item__meta tabular-nums">${escapeHtml(item.meta)}</span>
         </button>
       </li>
     `);
@@ -1242,7 +1603,8 @@ function togglePlayerGlobalPause() {
   } else {
     engine.resume();
     totalTimer.resume();
-    if (engine.timing.autoFlow || engine.phase === 'rest') {
+    const isAmrap = engine.getCurrentBlockType() === 'amrap';
+    if (engine.timing.autoFlow || isAmrap || engine.phase === 'rest') {
       if (phaseTimer.getRemainingMs() > 0) {
         phaseTimer.resume();
       } else if (engine.phaseDurationSec > 0) {
@@ -1288,7 +1650,16 @@ function openPlayerSummary() {
   $('summary-duration').textContent = formatTimer(elapsedSec);
   $('summary-sets').textContent = `${setsDone}/${setsTotal}`;
   $('summary-exercises').textContent = `${exercisesDone}/${exercisesTotal}`;
-  $('summary-note').value = '';
+
+  const amrapSummary = engine.getAmrapSummary().filter((a) => a.rounds > 0);
+  if (amrapSummary.length > 0) {
+    const summaryText = amrapSummary
+      .map((a) => `${a.blockTitle}: ${a.rounds} ${a.rounds === 1 ? 'Runde' : 'Runden'}`)
+      .join(' · ');
+    $('summary-note').value = `AMRAP: ${summaryText}`;
+  } else {
+    $('summary-note').value = '';
+  }
 
   playerState.selectedEffort = 'good';
   document.querySelectorAll('#summary-effort-group .effort-btn').forEach((btn) => {
@@ -1887,59 +2258,147 @@ function bindEditorEvents() {
     appState.editorDurationTouched = true;
   });
 
-  $('btn-editor-add-exercise')?.addEventListener('click', () => {
-    syncEditorExercisesFromDom();
-    const newEx = createExercise({ mode: 'reps', sets: 3, target: 12, restSec: 60 });
-    newEx.name = '';
-    appState.editorExercises.push(newEx);
-    renderEditorExercises();
+  $('btn-add-block-amrap')?.addEventListener('click', () => {
+    syncEditorBlocksFromDom();
+    const blockNum = appState.editorBlocks.length + 1;
+    const newBlock = createBlock({
+      type: 'amrap',
+      title: blockNum === 1 ? 'Warmup AMRAP' : `AMRAP Block ${blockNum}`,
+      durationMin: 10,
+      restAfterBlockSec: 60,
+      exercises: [makeBlankEditorExercise('reps')],
+    });
+    newBlock.exercises[0].name = '';
+    appState.editorBlocks.push(newBlock);
+    renderEditorBlocks();
 
-    const inputs = document.querySelectorAll('#editor-exercises-list [data-field="name"]');
-    inputs[inputs.length - 1]?.focus();
+    const titles = document.querySelectorAll('#editor-blocks-list [data-block-field="title"]');
+    titles[titles.length - 1]?.focus();
   });
 
-  const exList = $('editor-exercises-list');
-  exList?.addEventListener('click', (e) => {
-    const item = e.target.closest('.editor-exercise-item');
-    if (!item) return;
-    const idx = Number.parseInt(item.dataset.exerciseIndex, 10);
+  $('btn-add-block-hiit')?.addEventListener('click', () => {
+    syncEditorBlocksFromDom();
+    const blockNum = appState.editorBlocks.length + 1;
+    const newBlock = createBlock({
+      type: 'hiit',
+      title: `Intervall Block ${blockNum}`,
+      workSec: 45,
+      restSec: 15,
+      rounds: 1,
+      restAfterBlockSec: 60,
+      exercises: [makeBlankEditorExercise('time')],
+    });
+    newBlock.exercises[0].name = '';
+    appState.editorBlocks.push(newBlock);
+    renderEditorBlocks();
+
+    const titles = document.querySelectorAll('#editor-blocks-list [data-block-field="title"]');
+    titles[titles.length - 1]?.focus();
+  });
+
+  const blocksList = $('editor-blocks-list');
+  blocksList?.addEventListener('click', (e) => {
+    // 1. Block type switch (AMRAP <-> HIIT)
+    const blockTypeBtn = e.target.closest('[data-block-field="type"]');
+    if (blockTypeBtn) {
+      const card = blockTypeBtn.closest('.editor-block-card');
+      if (!card) return;
+      const bIdx = Number.parseInt(card.dataset.blockIndex, 10);
+      const nextType = blockTypeBtn.dataset.value === 'amrap' ? 'amrap' : 'hiit';
+      syncEditorBlocksFromDom();
+      const block = appState.editorBlocks[bIdx];
+      if (!block || block.type === nextType) return;
+      block.type = nextType;
+      if (nextType === 'amrap' && !block.durationMin) block.durationMin = 10;
+      if (nextType === 'hiit' && block.workSec === 0) block.workSec = 45;
+      renderEditorBlocks();
+      return;
+    }
+
+    // 2. Block-level actions (move-up, move-down, remove, add-exercise)
+    const blockActionBtn = e.target.closest('[data-block-action]');
+    if (blockActionBtn) {
+      const bIdx = Number.parseInt(blockActionBtn.dataset.blockIndex, 10);
+      const action = blockActionBtn.dataset.blockAction;
+      syncEditorBlocksFromDom();
+
+      if (action === 'move-up' && bIdx > 0) {
+        const [moved] = appState.editorBlocks.splice(bIdx, 1);
+        appState.editorBlocks.splice(bIdx - 1, 0, moved);
+        renderEditorBlocks();
+      } else if (action === 'move-down' && bIdx < appState.editorBlocks.length - 1) {
+        const [moved] = appState.editorBlocks.splice(bIdx, 1);
+        appState.editorBlocks.splice(bIdx + 1, 0, moved);
+        renderEditorBlocks();
+      } else if (action === 'remove') {
+        appState.editorBlocks.splice(bIdx, 1);
+        renderEditorBlocks();
+      } else if (action === 'add-exercise' && appState.editorBlocks[bIdx]) {
+        const block = appState.editorBlocks[bIdx];
+        const defaultMode = block.type === 'hiit' && block.workSec > 0 ? 'time' : 'reps';
+        const newEx = makeBlankEditorExercise(defaultMode);
+        if (defaultMode === 'time' && block.workSec > 0) {
+          newEx.target = block.workSec;
+          newEx.restSec = block.restSec;
+        }
+        block.exercises.push(newEx);
+        renderEditorBlocks();
+
+        const inputs = document.querySelectorAll(
+          `.editor-block-card[data-block-index="${bIdx}"] [data-field="name"]`
+        );
+        inputs[inputs.length - 1]?.focus();
+      }
+      return;
+    }
+
+    // 3. Exercise-level actions inside a block
+    const exItem = e.target.closest('.editor-exercise-item');
+    if (!exItem) return;
+    const bIdx = Number.parseInt(exItem.dataset.blockIndex, 10);
+    const eIdx = Number.parseInt(exItem.dataset.exerciseIndex, 10);
+    const block = appState.editorBlocks[bIdx];
+    if (!block) return;
 
     const modeBtn = e.target.closest('[data-field="mode"]');
     if (modeBtn) {
-      syncEditorExercisesFromDom();
+      syncEditorBlocksFromDom();
       const mode = modeBtn.dataset.mode === 'time' ? 'time' : 'reps';
-      const ex = appState.editorExercises[idx];
+      const ex = block.exercises[eIdx];
       if (!ex || ex.mode === mode) return;
       ex.mode = mode;
-      // Sensible default value switch if user had default reps/time
       if (mode === 'time' && ex.target <= 20) ex.target = 45;
       if (mode === 'reps' && ex.target >= 30) ex.target = 12;
-      renderEditorExercises();
+      renderEditorBlocks();
       return;
     }
 
     const actionBtn = e.target.closest('[data-action]');
     if (!actionBtn) return;
-    syncEditorExercisesFromDom();
+    syncEditorBlocksFromDom();
 
     const action = actionBtn.dataset.action;
-    if (action === 'move-up' && idx > 0) {
-      const [moved] = appState.editorExercises.splice(idx, 1);
-      appState.editorExercises.splice(idx - 1, 0, moved);
-      renderEditorExercises();
-    } else if (action === 'move-down' && idx < appState.editorExercises.length - 1) {
-      const [moved] = appState.editorExercises.splice(idx, 1);
-      appState.editorExercises.splice(idx + 1, 0, moved);
-      renderEditorExercises();
+    if (action === 'move-up' && eIdx > 0) {
+      const [moved] = block.exercises.splice(eIdx, 1);
+      block.exercises.splice(eIdx - 1, 0, moved);
+      renderEditorBlocks();
+    } else if (action === 'move-down' && eIdx < block.exercises.length - 1) {
+      const [moved] = block.exercises.splice(eIdx, 1);
+      block.exercises.splice(eIdx + 1, 0, moved);
+      renderEditorBlocks();
     } else if (action === 'remove') {
-      appState.editorExercises.splice(idx, 1);
-      renderEditorExercises();
+      block.exercises.splice(eIdx, 1);
+      renderEditorBlocks();
     }
   });
 
-  exList?.addEventListener('input', (e) => {
-    if (e.target.matches('[data-field="sets"], [data-field="target"], [data-field="restSec"]')) {
-      syncEditorExercisesFromDom();
+  blocksList?.addEventListener('input', (e) => {
+    if (
+      e.target.matches(
+        '[data-block-field="durationMin"], [data-block-field="workSec"], [data-block-field="restSec"], [data-block-field="rounds"], [data-block-field="restAfterBlockSec"], [data-field="sets"], [data-field="target"], [data-field="restSec"]'
+      )
+    ) {
+      syncEditorBlocksFromDom();
       maybeUpdateEstimatedDuration();
     }
   });
@@ -2078,12 +2537,29 @@ function bindPlayerEvents() {
     renderPlayerState();
   });
 
-  // Upcoming Exercises Queue: jump directly to clicked exercise
+  // AMRAP Round Counter (+1 / -1)
+  $('btn-amrap-add-round')?.addEventListener('click', () => {
+    if (!playerState.engine || playerState.engine.getCurrentBlockType() !== 'amrap') return;
+    playerState.engine.addAmrapRound(1);
+    audio.playSetDone();
+    renderPlayerState();
+  });
+
+  $('btn-amrap-sub-round')?.addEventListener('click', () => {
+    if (!playerState.engine || playerState.engine.getCurrentBlockType() !== 'amrap') return;
+    const prev = playerState.engine.getCurrentStep()?.amrapRounds || 0;
+    if (prev <= 0) return;
+    playerState.engine.addAmrapRound(-1);
+    audio.playTick();
+    renderPlayerState();
+  });
+
+  // Upcoming Exercises / Blocks Queue: jump directly to clicked step
   $('player-queue-list')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action="jump-exercise"]');
     if (!btn || !playerState.engine) return;
     const idx = Number.parseInt(btn.dataset.exerciseIndex, 10);
-    const transition = playerState.engine.jumpToExercise(idx);
+    const transition = playerState.engine.jumpToStep(idx);
     if (transition.event !== 'noop') {
       applyPlayerTransition(transition);
       window.scrollTo({ top: 0, behavior: 'smooth' });

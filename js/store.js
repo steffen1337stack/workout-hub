@@ -15,7 +15,9 @@ import { generateId, toLocalDateKey } from './utils.js';
 
 export const DATA_STORAGE_KEY = 'workouthub.data.v1';
 export const PREFS_STORAGE_KEY = 'workouthub.prefs.v1';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
+
+const BLOCK_MIGRATION_IDS = new Set(['drive-002', 'drive-005', 'drive-012', 'drive-016']);
 
 const WEEKDAY_SHORT_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
@@ -150,6 +152,30 @@ export class WorkoutStore {
         workouts = [...missing, ...workouts];
       }
       migrated = true;
+    }
+
+    // Upgrade v4 -> v5: non-destructively upgrade drive-002, drive-005, drive-012, drive-016 to structured blocks
+    if (storedVersion < 5 && this._seedDefaults) {
+      const freshBlockWorkouts = new Map(
+        getDefaultSeedWorkouts()
+          .filter((w) => BLOCK_MIGRATION_IDS.has(w.id) && Array.isArray(w.blocks) && w.blocks.length > 0)
+          .map((w) => [w.id, w])
+      );
+      workouts = workouts.map((w) => {
+        const hasOwnBlocks = Array.isArray(w.blocks) && w.blocks.length > 0;
+        if (!hasOwnBlocks && freshBlockWorkouts.has(w.id)) {
+          migrated = true;
+          return createWorkout({
+            ...freshBlockWorkouts.get(w.id),
+            favorite: w.favorite,
+            lastCompletedAt: w.lastCompletedAt,
+          });
+        }
+        return w;
+      });
+      if (storedVersion < 5) {
+        migrated = true;
+      }
     }
 
     this._state = {
@@ -296,18 +322,30 @@ export class WorkoutStore {
     if (!original) return null;
 
     const nowIso = new Date().toISOString();
+    const cloned = clone(original);
+    const duplicatedBlocks = Array.isArray(cloned.blocks) && cloned.blocks.length > 0
+      ? cloned.blocks.map((b) => ({
+          ...b,
+          id: generateId('blk'),
+          exercises: (b.exercises || []).map((ex) => ({ ...ex, id: generateId('ex') })),
+        }))
+      : undefined;
+
     const copy = createWorkout({
-      ...clone(original),
+      ...cloned,
       id: generateId('w'),
       title: `${original.title} (Kopie)`,
       favorite: false,
       lastCompletedAt: null,
       createdAt: nowIso,
       updatedAt: nowIso,
-      exercises: original.exercises.map((ex) => ({
-        ...ex,
-        id: generateId('ex'),
-      })),
+      blocks: duplicatedBlocks,
+      exercises: duplicatedBlocks
+        ? duplicatedBlocks.flatMap((b) => b.exercises)
+        : original.exercises.map((ex) => ({
+            ...ex,
+            id: generateId('ex'),
+          })),
     });
 
     this._state.workouts.unshift(copy);

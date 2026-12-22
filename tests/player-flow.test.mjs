@@ -339,3 +339,184 @@ test('TabataFlowEngine.jumpToExercise works cleanly during work, rest, paused an
   assert.equal(engine.phase, 'work');
 });
 
+test('TabataFlowEngine runs combined multi-block workout: AMRAP -> Block Rest -> HIIT 90s -> Block Rest -> HIIT 45s -> Complete', () => {
+  const comboWorkout = {
+    id: 'w-combo',
+    title: 'Kombi AMRAP + HIIT',
+    blocks: [
+      {
+        id: 'blk-1',
+        type: 'amrap',
+        title: 'Warmup AMRAP',
+        durationMin: 10,
+        restAfterBlockSec: 60,
+        exercises: [
+          { id: 'e1', name: 'Push-Ups', mode: 'reps', sets: 1, target: 5 },
+          { id: 'e2', name: 'Burpees', mode: 'reps', sets: 1, target: 3 },
+        ],
+      },
+      {
+        id: 'blk-2',
+        type: 'hiit',
+        title: '90s Intervall',
+        workSec: 90,
+        restSec: 30,
+        rounds: 1,
+        restAfterBlockSec: 60,
+        exercises: [
+          { id: 'e3', name: 'Pull-Ups', mode: 'time', sets: 1, target: 90, restSec: 30 },
+          { id: 'e4', name: 'Slow-Dips', mode: 'time', sets: 1, target: 90, restSec: 30 },
+        ],
+      },
+      {
+        id: 'blk-3',
+        type: 'hiit',
+        title: '45s Finisher',
+        workSec: 45,
+        restSec: 15,
+        rounds: 1,
+        restAfterBlockSec: 0,
+        exercises: [
+          { id: 'e5', name: 'Mountain Climbers', mode: 'time', sets: 1, target: 45, restSec: 15 },
+        ],
+      },
+    ],
+  };
+
+  const engine = new TabataFlowEngine(comboWorkout, {
+    autoFlow: true,
+    preset: 'exercise',
+    prepSec: 5,
+  });
+
+  assert.equal(engine.isMultiBlock, true);
+  assert.equal(engine.blocks.length, 3);
+  assert.equal(engine.steps.length, 4); // 1 AMRAP + 2 HIIT(90s) + 1 HIIT(45s)
+
+  // Start -> Prep (5s) for AMRAP
+  const s0 = engine.start();
+  assert.equal(s0.phase, 'prep');
+  assert.equal(engine.getCurrentBlockType(), 'amrap');
+  assert.equal(engine.getUpNextInfo().name, 'Warmup AMRAP');
+
+  // Prep -> AMRAP Work (600s = 10:00)
+  const s1 = engine.completeCurrentPhase();
+  assert.equal(s1.phase, 'work');
+  assert.equal(s1.durationSec, 600);
+  assert.equal(engine.getCurrentStep().amrapExercises.length, 2);
+
+  // AMRAP Round Counter (+1, +1, -1, floor at 0)
+  assert.equal(engine.addAmrapRound(1), 1);
+  assert.equal(engine.addAmrapRound(1), 2);
+  assert.equal(engine.addAmrapRound(-1), 1);
+  assert.equal(engine.addAmrapRound(-5), 0);
+  assert.equal(engine.addAmrapRound(3), 3);
+
+  // Check queue items include block headers for upcoming HIIT blocks
+  const upcoming = engine.getUpcomingItems();
+  assert.equal(upcoming.length, 3);
+  assert.equal(upcoming[0].isBlockStart, true);
+  assert.equal(upcoming[0].blockTitle, '90s Intervall');
+  assert.equal(upcoming[0].name, 'Pull-Ups');
+  assert.equal(upcoming[1].isBlockStart, false);
+  assert.equal(upcoming[2].isBlockStart, true);
+  assert.equal(upcoming[2].blockTitle, '45s Finisher');
+
+  // AMRAP ends -> Block Rest (60s) previewing Block 2 Pull-Ups
+  const s2 = engine.completeCurrentPhase();
+  assert.equal(s2.phase, 'rest');
+  assert.equal(s2.durationSec, 60);
+  assert.equal(engine.getUpNextInfo().name, 'Pull-Ups');
+
+  // Block Rest ends -> Block 2 Ex 1 (Pull-Ups, 90s)
+  const s3 = engine.completeCurrentPhase();
+  assert.equal(s3.phase, 'work');
+  assert.equal(s3.durationSec, 90);
+  assert.equal(engine.getCurrentBlockType(), 'hiit');
+  assert.equal(engine.getCurrentExercise().name, 'Pull-Ups');
+
+  // Ex 1 done -> Intra-block Rest (30s)
+  const s4 = engine.completeCurrentPhase();
+  assert.equal(s4.phase, 'rest');
+  assert.equal(s4.durationSec, 30);
+
+  // Rest done -> Block 2 Ex 2 (Slow-Dips, 90s)
+  const s5 = engine.completeCurrentPhase();
+  assert.equal(s5.phase, 'work');
+  assert.equal(s5.durationSec, 90);
+  assert.equal(engine.getCurrentExercise().name, 'Slow-Dips');
+
+  // Block 2 Ex 2 done -> Block Rest (60s from block.restAfterBlockSec, NOT 30s!)
+  const s6 = engine.completeCurrentPhase();
+  assert.equal(s6.phase, 'rest');
+  assert.equal(s6.durationSec, 60);
+  assert.equal(engine.getUpNextInfo().name, 'Mountain Climbers');
+
+  // Block Rest done -> Block 3 Ex 1 (Mountain Climbers, 45s)
+  const s7 = engine.completeCurrentPhase();
+  assert.equal(s7.phase, 'work');
+  assert.equal(s7.durationSec, 45);
+  assert.equal(engine.getCurrentExercise().name, 'Mountain Climbers');
+
+  // Final exercise done -> Complete!
+  const s8 = engine.completeCurrentPhase();
+  assert.equal(s8.phase, 'complete');
+  assert.equal(s8.completed, true);
+
+  // Verify AMRAP summary recorded rounds
+  assert.deepEqual(engine.getAmrapSummary(), [
+    { blockIndex: 0, blockTitle: 'Warmup AMRAP', durationMin: 10, rounds: 3 },
+  ]);
+});
+
+test('TabataFlowEngine handles multi-round HIIT circuit & jumpToStep across blocks while preserving AMRAP duration under global preset', () => {
+  const workout = {
+    id: 'w-circuit',
+    title: 'Multi-Round Circuit',
+    blocks: [
+      {
+        id: 'b-amrap',
+        type: 'amrap',
+        title: 'Warmup',
+        durationMin: 5,
+        restAfterBlockSec: 30,
+        exercises: [{ id: 'e1', name: 'Burpees', mode: 'reps', sets: 1, target: 5 }],
+      },
+      {
+        id: 'b-hiit',
+        type: 'hiit',
+        title: 'Zirkel 2 Runden',
+        workSec: 40,
+        restSec: 20,
+        rounds: 2,
+        restAfterBlockSec: 0,
+        exercises: [
+          { id: 'e2', name: 'Squats', mode: 'time', sets: 1, target: 40, restSec: 20 },
+          { id: 'e3', name: 'Plank', mode: 'time', sets: 1, target: 40, restSec: 20 },
+        ],
+      },
+    ],
+  };
+
+  // Global preset 30-15 overrides HIIT block, but AMRAP still keeps 5 Min (300s)!
+  const engine = new TabataFlowEngine(workout, {
+    autoFlow: true,
+    preset: '30-15',
+    prepSec: 0,
+  });
+
+  assert.equal(engine.steps.length, 5); // 1 AMRAP + (2 exercises × 2 rounds)
+
+  const start = engine.start();
+  assert.equal(start.phase, 'work');
+  assert.equal(start.durationSec, 300); // AMRAP keeps 5 min
+
+  // Jump directly to Round 2 Exercise 1 (stepIndex = 3)
+  const jump = engine.jumpToStep(3);
+  assert.equal(jump.phase, 'work');
+  assert.equal(jump.durationSec, 30); // Global 30-15 applies to HIIT
+  assert.equal(engine.getCurrentStep().roundNumber, 2);
+  assert.equal(engine.getCurrentExercise().name, 'Squats');
+});
+
+

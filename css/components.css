@@ -303,6 +303,18 @@
   color: var(--color-danger);
 }
 
+.badge--amrap {
+  background: var(--cat-ganzkoerper-bg);
+  color: var(--cat-ganzkoerper-fg);
+  font-weight: var(--weight-bold);
+}
+
+.badge--hiit {
+  background: var(--cat-hiit-bg);
+  color: var(--cat-hiit-fg);
+  font-weight: var(--weight-bold);
+}
+
 /* Category Badge Variants (driven by data-category="...") */
 .badge[data-category="kraft"] {
   background: var(--cat-kraft-bg);

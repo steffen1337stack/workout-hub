@@ -425,99 +425,209 @@ export const DRIVE_WORKOUTS = [
     "favorite": true,
     "exercises": [
       {
-        "id": "ex-f4543d8a",
+        "id": "ex-d002-1",
         "name": "Strict Dead-Hang Pull-Ups",
         "mode": "reps",
         "sets": 1,
         "target": 5,
-        "restSec": 30,
-        "note": "Block 1 · Kein Kipping, volle Streckung der Arme unten, Kinn kontrolliert über die Stange."
+        "restSec": 0,
+        "note": "Kein Kipping, volle Streckung unten"
       },
       {
-        "id": "ex-9c9e0c00",
+        "id": "ex-d002-2",
         "name": "Hollow-Body Push-Ups",
         "mode": "reps",
         "sets": 1,
         "target": 10,
-        "restSec": 30,
-        "note": "Block 1 · Po und Bauch maximal anspannen (kein Durchhängen im Lendenbereich), Ellbogen eng am Körper nach hinten führen (Pfeil-Position)."
+        "restSec": 0,
+        "note": "Po & Bauch fest, Ellbogen eng"
       },
       {
-        "id": "ex-a8b479b5",
+        "id": "ex-d002-3",
         "name": "Hanging Knee-to-Elbows",
         "mode": "reps",
         "sets": 1,
         "target": 15,
-        "restSec": 30,
-        "note": "Block 1 · An der Stange hängend die Knie kontrolliert bis an die Ellbogen hochziehen, ohne Schwung aus der Hüfte."
+        "restSec": 0,
+        "note": "Oder 15 Squat-Jumps Side to Side"
       },
       {
-        "id": "ex-a0986acd",
-        "name": "Squat-Jumps Side to Side",
-        "mode": "reps",
-        "sets": 1,
-        "target": 15,
-        "restSec": 90,
-        "note": "Block 1"
-      },
-      {
-        "id": "ex-948950b5",
+        "id": "ex-d002-4",
         "name": "Chest-to-Bar Pull-Ups",
         "mode": "reps",
         "sets": 1,
         "target": 5,
-        "restSec": 30,
-        "note": "Block 2 · Explosiver Zug – nicht nur das Kinn über die Stange bringen, sondern das Brustbein aktiv an das Metall schlagen."
+        "restSec": 0,
+        "note": "Explosiver Zug bis zur Brust"
       },
       {
-        "id": "ex-41df7e56",
+        "id": "ex-d002-5",
         "name": "Decline Push-Ups",
         "mode": "reps",
         "sets": 1,
         "target": 10,
-        "restSec": 30,
-        "note": "Block 2 · Füße auf die Bank"
+        "restSec": 0,
+        "note": "Füße auf die Bank"
       },
       {
-        "id": "ex-f5d46479",
+        "id": "ex-d002-6",
         "name": "Strict Toes-to-Bar",
         "mode": "reps",
         "sets": 1,
         "target": 15,
-        "restSec": 90,
-        "note": "Block 2 · Gestreckte Beine aus dem Hang bis zur Stange nach oben führen. Am oberen Punkt 0,5 Sekunden halten, kontrolliert (ohne Pendeln) wieder ablassen."
+        "restSec": 0,
+        "note": "Oben 0,5s halten, kontrolliert ablassen"
       },
       {
-        "id": "ex-cc194d54",
+        "id": "ex-d002-7",
         "name": "L-Sit Pull-Ups",
         "mode": "reps",
         "sets": 1,
         "target": 5,
-        "restSec": 30,
-        "note": "Block 3 · Die Beine bleiben während der gesamten 5 Wiederholungen im 90-Grad-Winkel parallel zum Boden gestreckt. Rumpf und Latissimus arbeiten unter permanenter Doppelbelastung."
+        "restSec": 0,
+        "note": "Beine im 90°-Winkel gestreckt halten"
       },
       {
-        "id": "ex-a7272485",
+        "id": "ex-d002-8",
         "name": "Plyo Push-Ups",
         "mode": "reps",
         "sets": 1,
         "target": 10,
-        "restSec": 30,
-        "note": "Block 3 · / 1.5 Rep Pushups Am tiefsten Punkt maximal explosiv vom Boden wegdrücken, sodass die Hände kurz den Boden verlassen (optional mit Händeklatschen)."
+        "restSec": 0,
+        "note": "Oder 1.5 Rep Push-Ups, maximal explosiv"
       },
       {
-        "id": "ex-63efc8f5",
-        "name": "V-Ups (Klappmesser am Boden)",
+        "id": "ex-d002-9",
+        "name": "V-Ups (Klappmesser)",
         "mode": "reps",
         "sets": 1,
         "target": 15,
-        "restSec": 30,
-        "note": "Block 3 · Schneller Wechsel auf die Matte: Rücken und Beine gleichzeitig heben, um mit den Händen über der Körpermitte die Fußspitzen zu berühren; nur auf dem Gesäß balancieren."
+        "restSec": 0,
+        "note": "Rücken & Beine gleichzeitig heben"
       }
     ],
     "createdAt": "2026-12-22T10:29:01.324Z",
     "updatedAt": "2026-12-22T10:29:01.324Z",
-    "lastCompletedAt": null
+    "lastCompletedAt": null,
+    "blocks": [
+      {
+        "id": "blk-d002-1",
+        "type": "amrap",
+        "title": "Block 1 · Foundation & Tempo",
+        "durationMin": 9,
+        "workSec": 0,
+        "restSec": 0,
+        "rounds": 1,
+        "restAfterBlockSec": 90,
+        "exercises": [
+          {
+            "id": "ex-d002-1",
+            "name": "Strict Dead-Hang Pull-Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": "Kein Kipping, volle Streckung unten"
+          },
+          {
+            "id": "ex-d002-2",
+            "name": "Hollow-Body Push-Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": "Po & Bauch fest, Ellbogen eng"
+          },
+          {
+            "id": "ex-d002-3",
+            "name": "Hanging Knee-to-Elbows",
+            "mode": "reps",
+            "sets": 1,
+            "target": 15,
+            "restSec": 0,
+            "note": "Oder 15 Squat-Jumps Side to Side"
+          }
+        ]
+      },
+      {
+        "id": "blk-d002-2",
+        "type": "amrap",
+        "title": "Block 2 · Defizit & Hebelverlängerung",
+        "durationMin": 9,
+        "workSec": 0,
+        "restSec": 0,
+        "rounds": 1,
+        "restAfterBlockSec": 90,
+        "exercises": [
+          {
+            "id": "ex-d002-4",
+            "name": "Chest-to-Bar Pull-Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": "Explosiver Zug bis zur Brust"
+          },
+          {
+            "id": "ex-d002-5",
+            "name": "Decline Push-Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": "Füße auf die Bank"
+          },
+          {
+            "id": "ex-d002-6",
+            "name": "Strict Toes-to-Bar",
+            "mode": "reps",
+            "sets": 1,
+            "target": 15,
+            "restSec": 0,
+            "note": "Oben 0,5s halten, kontrolliert ablassen"
+          }
+        ]
+      },
+      {
+        "id": "blk-d002-3",
+        "type": "amrap",
+        "title": "Block 3 · Peak Intensity",
+        "durationMin": 9,
+        "workSec": 0,
+        "restSec": 0,
+        "rounds": 1,
+        "restAfterBlockSec": 0,
+        "exercises": [
+          {
+            "id": "ex-d002-7",
+            "name": "L-Sit Pull-Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": "Beine im 90°-Winkel gestreckt halten"
+          },
+          {
+            "id": "ex-d002-8",
+            "name": "Plyo Push-Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": "Oder 1.5 Rep Push-Ups, maximal explosiv"
+          },
+          {
+            "id": "ex-d002-9",
+            "name": "V-Ups (Klappmesser)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 15,
+            "restSec": 0,
+            "note": "Rücken & Beine gleichzeitig heben"
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "drive-003",
@@ -671,231 +781,497 @@ export const DRIVE_WORKOUTS = [
     "title": "KI-Workout",
     "category": "hiit",
     "difficulty": "intensiv",
-    "durationMin": 39,
+    "durationMin": 43,
     "source": "drive",
     "notes": "Warmup: Amrap 10 Min\n- ps single leg / 6 sec hold  (+1)\n- iron mike, 6 sec hold, iron mike (+1)\n- burpee, 6sec run, burpee (+1)\n90 sec\n- Pull-Ups\n- Slow-Dips (3,0,3)\n- Archer-Pushups\n- Commando-Pull-Ups\n- Push-Ups\n- Crunches am Brett / negative muscle up\n- Chin-Ups / jumping muscle up\n60 sec\n- Chin-Ups\n- Slow-Dips (3,0,3)\n- Diamond Push-Ups\n- Typewriter-Pull-Ups\n- Dips am Block\n- Crunches am Brett / negative muscle up\n- L-Sit-Hold / jumping muscle up\n45 sec HIIT Finisher\n- Cross Mountain Climbers\n- Burpee, 3 sec Run, Burpee\n- Pull-Ups\n- Jump-Squats\n- Wall Sit\n- Typewriter-Pushups / negative muscle up\n- Pull-Ups / jumping muscle up",
     "favorite": true,
     "exercises": [
       {
-        "id": "ex-2a918e32",
-        "name": "ps single leg / hold",
-        "mode": "time",
+        "id": "ex-d005-1",
+        "name": "PS Single Leg / 6 sec Hold (+1)",
+        "mode": "reps",
         "sets": 1,
-        "target": 6,
-        "restSec": 30,
-        "note": "Warm-up · +1"
+        "target": 1,
+        "restSec": 0,
+        "note": "+1 pro Runde · 6 Sek. Hold"
       },
       {
-        "id": "ex-562de32a",
-        "name": "iron mike, hold, iron mike",
-        "mode": "time",
+        "id": "ex-d005-2",
+        "name": "Iron Mike, 6 sec Hold, Iron Mike (+1)",
+        "mode": "reps",
         "sets": 1,
-        "target": 6,
-        "restSec": 30,
-        "note": "Warm-up · +1"
+        "target": 1,
+        "restSec": 0,
+        "note": "+1 pro Runde · 6 Sek. Hold"
       },
       {
-        "id": "ex-5b0b82b4",
-        "name": "burpee, run, burpee",
-        "mode": "time",
+        "id": "ex-d005-3",
+        "name": "Burpee, 6 sec Run, Burpee (+1)",
+        "mode": "reps",
         "sets": 1,
-        "target": 6,
-        "restSec": 30,
-        "note": "Warm-up · +1"
+        "target": 1,
+        "restSec": 0,
+        "note": "+1 pro Runde · 6 Sek. Run"
       },
       {
-        "id": "ex-f7def2c9",
+        "id": "ex-d005-4",
         "name": "Pull-Ups",
         "mode": "time",
         "sets": 1,
         "target": 90,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-dd8f5ae7",
-        "name": "Slow-Dips",
-        "mode": "reps",
-        "sets": 3,
-        "target": 12,
-        "restSec": 60,
-        "note": "Warm-up · 3,0,3"
+        "id": "ex-d005-5",
+        "name": "Slow-Dips (3,0,3)",
+        "mode": "time",
+        "sets": 1,
+        "target": 90,
+        "restSec": 30,
+        "note": "Tempo 3-0-3"
       },
       {
-        "id": "ex-6b796899",
+        "id": "ex-d005-6",
         "name": "Archer-Pushups",
         "mode": "time",
         "sets": 1,
         "target": 90,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-a2d3f5c7",
+        "id": "ex-d005-7",
         "name": "Commando-Pull-Ups",
         "mode": "time",
         "sets": 1,
         "target": 90,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-db6886bd",
+        "id": "ex-d005-8",
         "name": "Push-Ups",
         "mode": "time",
         "sets": 1,
         "target": 90,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-0486f306",
+        "id": "ex-d005-9",
         "name": "Crunches am Brett / negative muscle up",
         "mode": "time",
         "sets": 1,
         "target": 90,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-ecd691b0",
+        "id": "ex-d005-10",
         "name": "Chin-Ups / jumping muscle up",
         "mode": "time",
         "sets": 1,
         "target": 90,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-d11323e4",
+        "id": "ex-d005-11",
         "name": "Chin-Ups",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-1805d527",
-        "name": "Slow-Dips",
-        "mode": "reps",
-        "sets": 3,
-        "target": 12,
-        "restSec": 60,
-        "note": "Warm-up · 3,0,3"
+        "id": "ex-d005-12",
+        "name": "Slow-Dips (3,0,3)",
+        "mode": "time",
+        "sets": 1,
+        "target": 60,
+        "restSec": 30,
+        "note": "Tempo 3-0-3"
       },
       {
-        "id": "ex-208c4ecb",
+        "id": "ex-d005-13",
         "name": "Diamond Push-Ups",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-446f97da",
+        "id": "ex-d005-14",
         "name": "Typewriter-Pull-Ups",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-5ff363b2",
+        "id": "ex-d005-15",
         "name": "Dips am Block",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-86fef25b",
+        "id": "ex-d005-16",
         "name": "Crunches am Brett / negative muscle up",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-c844b16d",
+        "id": "ex-d005-17",
         "name": "L-Sit-Hold / jumping muscle up",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": ""
       },
       {
-        "id": "ex-08f17c16",
+        "id": "ex-d005-18",
         "name": "Cross Mountain Climbers",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "HIIT Finisher"
+        "restSec": 15,
+        "note": ""
       },
       {
-        "id": "ex-97253f0d",
-        "name": "Burpee, Run, Burpee",
+        "id": "ex-d005-19",
+        "name": "Burpee, 3 sec Run, Burpee",
         "mode": "time",
         "sets": 1,
-        "target": 3,
-        "restSec": 30,
-        "note": "HIIT Finisher"
+        "target": 45,
+        "restSec": 15,
+        "note": ""
       },
       {
-        "id": "ex-1371a1fe",
+        "id": "ex-d005-20",
         "name": "Pull-Ups",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "HIIT Finisher"
+        "restSec": 15,
+        "note": ""
       },
       {
-        "id": "ex-247bcf38",
+        "id": "ex-d005-21",
         "name": "Jump-Squats",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "HIIT Finisher"
+        "restSec": 15,
+        "note": ""
       },
       {
-        "id": "ex-68bb2c7a",
+        "id": "ex-d005-22",
         "name": "Wall Sit",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "HIIT Finisher"
+        "restSec": 15,
+        "note": ""
       },
       {
-        "id": "ex-cac939fa",
+        "id": "ex-d005-23",
         "name": "Typewriter-Pushups / negative muscle up",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "HIIT Finisher"
+        "restSec": 15,
+        "note": ""
       },
       {
-        "id": "ex-3edbce2a",
+        "id": "ex-d005-24",
         "name": "Pull-Ups / jumping muscle up",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "HIIT Finisher"
+        "restSec": 15,
+        "note": ""
       }
     ],
     "createdAt": "2026-12-22T10:29:01.329Z",
     "updatedAt": "2026-12-22T10:29:01.329Z",
-    "lastCompletedAt": null
+    "lastCompletedAt": null,
+    "blocks": [
+      {
+        "id": "blk-d005-1",
+        "type": "amrap",
+        "title": "Warmup AMRAP",
+        "durationMin": 10,
+        "workSec": 0,
+        "restSec": 0,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d005-1",
+            "name": "PS Single Leg / 6 sec Hold (+1)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 1,
+            "restSec": 0,
+            "note": "+1 pro Runde · 6 Sek. Hold"
+          },
+          {
+            "id": "ex-d005-2",
+            "name": "Iron Mike, 6 sec Hold, Iron Mike (+1)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 1,
+            "restSec": 0,
+            "note": "+1 pro Runde · 6 Sek. Hold"
+          },
+          {
+            "id": "ex-d005-3",
+            "name": "Burpee, 6 sec Run, Burpee (+1)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 1,
+            "restSec": 0,
+            "note": "+1 pro Runde · 6 Sek. Run"
+          }
+        ]
+      },
+      {
+        "id": "blk-d005-2",
+        "type": "hiit",
+        "title": "90 Sek. Intervall",
+        "durationMin": 10,
+        "workSec": 90,
+        "restSec": 30,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d005-4",
+            "name": "Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-5",
+            "name": "Slow-Dips (3,0,3)",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "Tempo 3-0-3"
+          },
+          {
+            "id": "ex-d005-6",
+            "name": "Archer-Pushups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-7",
+            "name": "Commando-Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-8",
+            "name": "Push-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-9",
+            "name": "Crunches am Brett / negative muscle up",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-10",
+            "name": "Chin-Ups / jumping muscle up",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-d005-3",
+        "type": "hiit",
+        "title": "60 Sek. Intervall",
+        "durationMin": 10,
+        "workSec": 60,
+        "restSec": 30,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d005-11",
+            "name": "Chin-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-12",
+            "name": "Slow-Dips (3,0,3)",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": "Tempo 3-0-3"
+          },
+          {
+            "id": "ex-d005-13",
+            "name": "Diamond Push-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-14",
+            "name": "Typewriter-Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-15",
+            "name": "Dips am Block",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-16",
+            "name": "Crunches am Brett / negative muscle up",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-17",
+            "name": "L-Sit-Hold / jumping muscle up",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-d005-4",
+        "type": "hiit",
+        "title": "45 Sek. HIIT Finisher",
+        "durationMin": 10,
+        "workSec": 45,
+        "restSec": 15,
+        "rounds": 1,
+        "restAfterBlockSec": 0,
+        "exercises": [
+          {
+            "id": "ex-d005-18",
+            "name": "Cross Mountain Climbers",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-19",
+            "name": "Burpee, 3 sec Run, Burpee",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-20",
+            "name": "Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-21",
+            "name": "Jump-Squats",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-22",
+            "name": "Wall Sit",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-23",
+            "name": "Typewriter-Pushups / negative muscle up",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": ""
+          },
+          {
+            "id": "ex-d005-24",
+            "name": "Pull-Ups / jumping muscle up",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": ""
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "drive-006",
@@ -1613,204 +1989,455 @@ export const DRIVE_WORKOUTS = [
     "title": "Rings and Pain 4",
     "category": "hiit",
     "difficulty": "intensiv",
-    "durationMin": 32,
+    "durationMin": 36,
     "source": "drive",
     "notes": "Warmup: Amrap 5 Min\n- 6 Push Ups\n- 5 Jump Squats\n- 4 Plank Jacks\n- 3 Burpees\nModus: 60sec / 45sec\nHantel\n- Lateral Raises to frontal raises\n- Dumbbell Pushups\n- Renegade Rows\n- Thrusters\n- Rear Delt (triceps) / Makers\nGemischt\n- In Out Open Close/ Chin-Ups\n- Hindu-pushups\n- plank foot left right // Burpees\n- Inverted rows // Commandos\n- Dips am Barren\nRinge\n- V to Ts\n- ring flyes\n- ring pushups\n- bicep Curl\n- ringe mit den füßen ranziehen\nHIIT-Finisher\n- Lunge Walk Brücke\n- Boat Hold",
     "favorite": false,
     "exercises": [
       {
-        "id": "ex-e70aa702",
+        "id": "ex-d012-1",
         "name": "Push Ups",
         "mode": "reps",
         "sets": 1,
         "target": 6,
-        "restSec": 30,
-        "note": "Warm-up"
+        "restSec": 0,
+        "note": ""
       },
       {
-        "id": "ex-e1e9a444",
+        "id": "ex-d012-2",
         "name": "Jump Squats",
         "mode": "reps",
         "sets": 1,
         "target": 5,
-        "restSec": 30,
-        "note": "Warm-up"
+        "restSec": 0,
+        "note": ""
       },
       {
-        "id": "ex-7ec3e122",
+        "id": "ex-d012-3",
         "name": "Plank Jacks",
         "mode": "reps",
         "sets": 1,
         "target": 4,
-        "restSec": 30,
-        "note": "Warm-up"
+        "restSec": 0,
+        "note": ""
       },
       {
-        "id": "ex-38570792",
+        "id": "ex-d012-4",
         "name": "Burpees",
         "mode": "reps",
         "sets": 1,
         "target": 3,
-        "restSec": 30,
-        "note": "Warm-up"
+        "restSec": 0,
+        "note": ""
       },
       {
-        "id": "ex-d301a426",
-        "name": "Lateral Raises to frontal raises",
+        "id": "ex-d012-5",
+        "name": "Lateral Raises to Frontal Raises",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Hantel"
+        "note": ""
       },
       {
-        "id": "ex-213eda9a",
+        "id": "ex-d012-6",
         "name": "Dumbbell Pushups",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Hantel"
+        "note": ""
       },
       {
-        "id": "ex-28f049bc",
+        "id": "ex-d012-7",
         "name": "Renegade Rows",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Hantel"
+        "note": ""
       },
       {
-        "id": "ex-da1fd6bb",
+        "id": "ex-d012-8",
         "name": "Thrusters",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Hantel"
+        "note": ""
       },
       {
-        "id": "ex-3c2da21e",
-        "name": "Rear Delt / Makers",
+        "id": "ex-d012-9",
+        "name": "Rear Delt (Triceps) / Makers",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Hantel · triceps"
+        "note": ""
       },
       {
-        "id": "ex-ed98b409",
-        "name": "In Out Open Close/ Chin-Ups",
+        "id": "ex-d012-10",
+        "name": "In Out Open Close / Chin-Ups",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Gemischt"
+        "note": ""
       },
       {
-        "id": "ex-51ee7e35",
-        "name": "Hindu-pushups",
+        "id": "ex-d012-11",
+        "name": "Hindu-Pushups",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Gemischt"
+        "note": ""
       },
       {
-        "id": "ex-cc358583",
-        "name": "plank foot left right // Burpees",
+        "id": "ex-d012-12",
+        "name": "Plank Foot Left Right / Burpees",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Gemischt"
+        "note": ""
       },
       {
-        "id": "ex-6ac091f1",
-        "name": "Inverted rows // Commandos",
+        "id": "ex-d012-13",
+        "name": "Inverted Rows / Commandos",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Gemischt"
+        "note": ""
       },
       {
-        "id": "ex-43218fc1",
+        "id": "ex-d012-14",
         "name": "Dips am Barren",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Gemischt"
+        "note": ""
       },
       {
-        "id": "ex-5430eed9",
+        "id": "ex-d012-15",
         "name": "V to Ts",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Ringe"
+        "note": ""
       },
       {
-        "id": "ex-01f2606a",
-        "name": "ring flyes",
+        "id": "ex-d012-16",
+        "name": "Ring Flyes",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Ringe"
+        "note": ""
       },
       {
-        "id": "ex-b58a1a27",
-        "name": "ring pushups",
+        "id": "ex-d012-17",
+        "name": "Ring Pushups",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Ringe"
+        "note": ""
       },
       {
-        "id": "ex-14c9db87",
-        "name": "bicep Curl",
+        "id": "ex-d012-18",
+        "name": "Bicep Curl (Ringe)",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Ringe"
+        "note": ""
       },
       {
-        "id": "ex-03ccccd9",
-        "name": "ringe mit den füßen ranziehen",
+        "id": "ex-d012-19",
+        "name": "Ringe mit den Füßen ranziehen",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "Ringe"
+        "note": ""
       },
       {
-        "id": "ex-b28d54f4",
+        "id": "ex-d012-20",
         "name": "Lunge Walk Brücke",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "HIIT-Finisher"
+        "note": ""
       },
       {
-        "id": "ex-2a435513",
+        "id": "ex-d012-21",
         "name": "Boat Hold",
         "mode": "time",
         "sets": 1,
         "target": 60,
         "restSec": 45,
-        "note": "HIIT-Finisher"
+        "note": ""
       }
     ],
     "createdAt": "2026-12-22T10:29:01.333Z",
     "updatedAt": "2026-12-22T10:29:01.333Z",
-    "lastCompletedAt": null
+    "lastCompletedAt": null,
+    "blocks": [
+      {
+        "id": "blk-d012-1",
+        "type": "amrap",
+        "title": "Warmup AMRAP",
+        "durationMin": 5,
+        "workSec": 0,
+        "restSec": 0,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d012-1",
+            "name": "Push Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 6,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-2",
+            "name": "Jump Squats",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-3",
+            "name": "Plank Jacks",
+            "mode": "reps",
+            "sets": 1,
+            "target": 4,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-4",
+            "name": "Burpees",
+            "mode": "reps",
+            "sets": 1,
+            "target": 3,
+            "restSec": 0,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-d012-2",
+        "type": "hiit",
+        "title": "Hantel",
+        "durationMin": 10,
+        "workSec": 60,
+        "restSec": 45,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d012-5",
+            "name": "Lateral Raises to Frontal Raises",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-6",
+            "name": "Dumbbell Pushups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-7",
+            "name": "Renegade Rows",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-8",
+            "name": "Thrusters",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-9",
+            "name": "Rear Delt (Triceps) / Makers",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-d012-3",
+        "type": "hiit",
+        "title": "Gemischt",
+        "durationMin": 10,
+        "workSec": 60,
+        "restSec": 45,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d012-10",
+            "name": "In Out Open Close / Chin-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-11",
+            "name": "Hindu-Pushups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-12",
+            "name": "Plank Foot Left Right / Burpees",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-13",
+            "name": "Inverted Rows / Commandos",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-14",
+            "name": "Dips am Barren",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-d012-4",
+        "type": "hiit",
+        "title": "Ringe",
+        "durationMin": 10,
+        "workSec": 60,
+        "restSec": 45,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d012-15",
+            "name": "V to Ts",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-16",
+            "name": "Ring Flyes",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-17",
+            "name": "Ring Pushups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-18",
+            "name": "Bicep Curl (Ringe)",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-19",
+            "name": "Ringe mit den Füßen ranziehen",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-d012-5",
+        "type": "hiit",
+        "title": "HIIT-Finisher",
+        "durationMin": 10,
+        "workSec": 60,
+        "restSec": 45,
+        "rounds": 1,
+        "restAfterBlockSec": 0,
+        "exercises": [
+          {
+            "id": "ex-d012-20",
+            "name": "Lunge Walk Brücke",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          },
+          {
+            "id": "ex-d012-21",
+            "name": "Boat Hold",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 45,
+            "note": ""
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "drive-013",
@@ -2465,186 +3092,443 @@ export const DRIVE_WORKOUTS = [
     "title": "KI Workout 2",
     "category": "kraft",
     "difficulty": "intensiv",
-    "durationMin": 29,
+    "durationMin": 39,
     "source": "drive",
     "notes": "Warmup:\nAMRAP 10 Min\n- Walkout to Push-up mit 6 Sek. Hold (+1)\n- Squat-Jumps mit 6 Sek. Bottom Hold (+1)\n- Burpee mit 6 Sek. High-Run\n⏱️ Block 1:\n90 Sekunden Intervalle (Fokus: Maximale Range of Motion)\n1. Wide-Grip Pull-Ups (Breiter Griff): Explosiv hochziehen, Schulterblätter oben maximal zusammenkneifen, kontrolliert ablassen.\n2. Slow-Dips (3,0,3): Wir behalten dein mörderisches Tempo bei. 3 Sekunden runter, keine Pause unten, 3 Sekunden hoch.\n3. Decline Push-Ups: Füße oben auf die Bank, Hände auf den Boden. Das verlagert den Fokus auf die obere Brust und die vordere Schulter.\n4. Commando Pull-Ups (Seitlicher Griff an der Stange): Kopf abwechselnd links und rechts an der Stange vorbeiführen. Aktiviert den Bizeps und den Brachialis massiv.\n5. Wide Push-Ups (Breiter Liegestütz): Hände deutlich weiter als schulterbreit aufstellen, um die äußeren Brustfasern zu treffen.\n6. Hanging Leg Raises / Knieheben an der Stange: Statt dem Brett nutzen wir die Stange. Häng dich rein und zieh die gestreckten Beine (oder Knie) kontrolliert hoch. Das stärkt gleichzeitig die Griffkraft für die Pull-Ups.\n7. Chin-Ups (Untergriff): Der Finisher für diesen Block. Da der Lat jetzt müde ist, hilft dir hier der Bizeps, die 90 Sekunden zu überleben.\n⏱️ Block 2: 60 Sekunden Intervalle (Fokus: Muskel-Dichte & \"The Pump\")\nHier erhöhen wir die Frequenz. Weniger Zeit, mehr Muskelbrennen.*\n1. Close-Grip Pull-Ups (Enger Obergriff): Hände fast zusammen. Geht brutal auf den Latissimus und den Unterarm.\n2. Bench Dips mit 2 Sek. Pause am Tiefpunkt: Hände an die Bankkante. Unten 2 Sekunden die Dehnung im Trizeps halten, dann explosiv hochdrücken.\n3. Diamond Push-Ups: Hände bilden ein Dreieck unter der Brust. Fokus liegt voll auf dem Trizeps-Burnout.\n4. Typewriter Pull-Ups: Hochziehen, das Kinn über der ...",
     "favorite": false,
     "exercises": [
       {
-        "id": "ex-2a5a78d6",
-        "name": "Walkout to Push-up mit Hold",
-        "mode": "time",
+        "id": "ex-d016-1",
+        "name": "Walkout to Push-up mit 6 Sek. Hold (+1)",
+        "mode": "reps",
         "sets": 1,
-        "target": 6,
-        "restSec": 30,
-        "note": "Warm-up · +1"
+        "target": 1,
+        "restSec": 0,
+        "note": "+1 pro Runde · 6 Sek. Hold"
       },
       {
-        "id": "ex-1e4d682d",
-        "name": "Squat-Jumps mit Bottom Hold",
-        "mode": "time",
+        "id": "ex-d016-2",
+        "name": "Squat-Jumps mit 6 Sek. Bottom Hold (+1)",
+        "mode": "reps",
         "sets": 1,
-        "target": 6,
-        "restSec": 30,
-        "note": "Warm-up · +1"
+        "target": 1,
+        "restSec": 0,
+        "note": "+1 pro Runde · 6 Sek. Bottom Hold"
       },
       {
-        "id": "ex-f7eed444",
-        "name": "Burpee mit High-Run",
-        "mode": "time",
+        "id": "ex-d016-3",
+        "name": "Burpee mit 6 Sek. High-Run",
+        "mode": "reps",
         "sets": 1,
-        "target": 6,
-        "restSec": 30,
-        "note": "Warm-up"
+        "target": 1,
+        "restSec": 0,
+        "note": "6 Sek. High-Run"
       },
       {
-        "id": "ex-73d34e18",
-        "name": "Intervalle",
+        "id": "ex-d016-4",
+        "name": "Wide-Grip Pull-Ups",
         "mode": "time",
         "sets": 1,
         "target": 90,
         "restSec": 30,
-        "note": "Warm-up · Fokus: Maximale Range of Motion"
+        "note": "Breiter Griff · explosiv hoch, kontrolliert ablassen"
       },
       {
-        "id": "ex-6badff8b",
-        "name": "Wide-Grip Pull-Ups : Explosiv hochziehen, Schulterblätter oben maximal zusammenkneifen, kontrolliert ablassen.",
-        "mode": "reps",
-        "sets": 3,
-        "target": 12,
-        "restSec": 60,
-        "note": "Warm-up · Breiter Griff"
-      },
-      {
-        "id": "ex-dbf7a1c1",
-        "name": "Slow-Dips : Wir behalten dein mörderisches Tempo bei. runter, keine Pause unten, 3 Sekunden hoch.",
-        "mode": "time",
-        "sets": 1,
-        "target": 3,
-        "restSec": 30,
-        "note": "Warm-up · 3,0,3"
-      },
-      {
-        "id": "ex-90a34109",
-        "name": "Wide Push-Ups : Hände deutlich weiter als schulterbreit aufstellen, um die äußeren Brustfasern zu treffen.",
-        "mode": "reps",
-        "sets": 3,
-        "target": 12,
-        "restSec": 60,
-        "note": "Warm-up · Breiter Liegestütz"
-      },
-      {
-        "id": "ex-b649be67",
-        "name": "Chin-Ups : Der Finisher für diesen Block. Da der Lat jetzt müde ist, hilft dir hier der Bizeps, die zu überleben.",
+        "id": "ex-d016-5",
+        "name": "Slow-Dips (3,0,3)",
         "mode": "time",
         "sets": 1,
         "target": 90,
         "restSec": 30,
-        "note": "Warm-up · Untergriff"
+        "note": "3s runter, keine Pause unten, 3s hoch"
       },
       {
-        "id": "ex-54d1e287",
-        "name": "Close-Grip Pull-Ups : Hände fast zusammen. Geht brutal auf den Latissimus und den Unterarm.",
+        "id": "ex-d016-6",
+        "name": "Decline Push-Ups",
+        "mode": "time",
+        "sets": 1,
+        "target": 90,
+        "restSec": 30,
+        "note": "Füße oben auf der Bank"
+      },
+      {
+        "id": "ex-d016-7",
+        "name": "Commando Pull-Ups",
+        "mode": "time",
+        "sets": 1,
+        "target": 90,
+        "restSec": 30,
+        "note": "Seitlicher Griff, Kopf abwechselnd links/rechts"
+      },
+      {
+        "id": "ex-d016-8",
+        "name": "Wide Push-Ups",
+        "mode": "time",
+        "sets": 1,
+        "target": 90,
+        "restSec": 30,
+        "note": "Breiter Liegestütz"
+      },
+      {
+        "id": "ex-d016-9",
+        "name": "Hanging Leg Raises / Knieheben",
+        "mode": "time",
+        "sets": 1,
+        "target": 90,
+        "restSec": 30,
+        "note": "An der Stange, gestreckte Beine oder Knie"
+      },
+      {
+        "id": "ex-d016-10",
+        "name": "Chin-Ups (Untergriff)",
+        "mode": "time",
+        "sets": 1,
+        "target": 90,
+        "restSec": 30,
+        "note": "Block-Finisher"
+      },
+      {
+        "id": "ex-d016-11",
+        "name": "Close-Grip Pull-Ups",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up · Enger Obergriff"
+        "restSec": 30,
+        "note": "Enger Obergriff"
       },
       {
-        "id": "ex-9d8dcb34",
-        "name": "Bench Dips mit am Tiefpunkt: Hände an die Bankkante. Unten die Dehnung im Trizeps halten, dann explosiv hochdrücken.",
-        "mode": "time",
-        "sets": 1,
-        "target": 2,
-        "restSec": 2,
-        "note": "Warm-up"
-      },
-      {
-        "id": "ex-f46a9c31",
-        "name": "Diamond Push-Ups: Hände bilden ein Dreieck unter der Brust. Fokus liegt voll auf dem Trizeps-Burnout.",
+        "id": "ex-d016-12",
+        "name": "Bench Dips (2s Pause unten)",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 30,
+        "note": "Unten 2 Sek. halten, dann explosiv hoch"
       },
       {
-        "id": "ex-cf756fe3",
-        "name": "L-Sit-Hold : Wenn die Kraft nachlässt, wechselst du in den *Tuck-Sit* . Hauptsache, der Hintern bleibt in der Luft!",
+        "id": "ex-d016-13",
+        "name": "Diamond Push-Ups",
         "mode": "time",
         "sets": 1,
         "target": 60,
-        "restSec": 20,
-        "note": "Warm-up · Knie angewinkelt zur Brust · auf der Bank oder am Boden"
+        "restSec": 30,
+        "note": "Trizeps-Burnout"
       },
       {
-        "id": "ex-2977d680",
-        "name": "*Keine Taktik mehr. Hier wird das System komplett entleert.*",
+        "id": "ex-d016-14",
+        "name": "Typewriter Pull-Ups",
+        "mode": "time",
+        "sets": 1,
+        "target": 60,
+        "restSec": 30,
+        "note": "Hochziehen & seitlich verschieben"
+      },
+      {
+        "id": "ex-d016-15",
+        "name": "L-Sit-Hold",
+        "mode": "time",
+        "sets": 1,
+        "target": 60,
+        "restSec": 30,
+        "note": "Bei Ermüdung in Tuck-Sit wechseln"
+      },
+      {
+        "id": "ex-d016-16",
+        "name": "Spiderman Climbers",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 15,
+        "note": "Knie außen zum Ellbogen"
       },
       {
-        "id": "ex-bd564b46",
-        "name": "Spiderman Climbers: Im Liegestütz das Knie über die Seite außen zum Ellbogen führen .",
+        "id": "ex-d016-17",
+        "name": "Burpee mit Tuck-Jump",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "Warm-up · nicht unter dem Körper"
+        "restSec": 15,
+        "note": "Beim Sprung Knie explosiv an die Brust"
       },
       {
-        "id": "ex-1aa54702",
-        "name": "Burpee mit Tuck-Jump: Burpee machen, und beim Strecksprung oben die Knie explosiv an die Brust ziehen.",
+        "id": "ex-d016-18",
+        "name": "Chin-Ups (Max Reps)",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "Warm-up"
+        "restSec": 15,
+        "note": "Wenn nichts mehr geht: oben im Iso-Hold halten"
       },
       {
-        "id": "ex-c97038d2",
-        "name": "Chin-Ups : Schnelle Wiederholungen. Wenn nichts mehr geht, hältst du dich einfach nur so lange es geht oben im Iso-Hold.",
+        "id": "ex-d016-19",
+        "name": "Explosive Switch Lunges",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "Warm-up · Max Reps"
+        "restSec": 15,
+        "note": "Hohe Frequenz für den Kreislauf"
       },
       {
-        "id": "ex-46fab8d5",
-        "name": "Explosive Switch Lunges: Reine Beinarbeit, um das Blut aus dem Oberkörper wegzuziehen",
+        "id": "ex-d016-20",
+        "name": "Plank Hold mit Shoulder Taps",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "Warm-up · das fordert den Kreislauf maximal."
+        "restSec": 15,
+        "note": "Rumpf steinhart halten"
       },
       {
-        "id": "ex-a3d62fc9",
-        "name": "Plank Hold mit Shoulder Taps: Rumpf bleibt steinhart, abwechselnd mit der Hand die gegenüberliegende Schulter berühren.",
+        "id": "ex-d016-21",
+        "name": "Dead Hang",
         "mode": "time",
         "sets": 1,
         "target": 45,
-        "restSec": 20,
-        "note": "Warm-up"
-      },
-      {
-        "id": "ex-676a58bc",
-        "name": "Dead Hang : Zum Abschluss hängst du dich einfach nur an die Stange, bis sich deine Finger von alleine öffnen.",
-        "mode": "time",
-        "sets": 1,
-        "target": 45,
-        "restSec": 20,
-        "note": "Warm-up · Toter Hang an der Stange"
+        "restSec": 15,
+        "note": "Bis sich die Finger öffnen"
       }
     ],
     "createdAt": "2026-12-22T10:29:01.337Z",
     "updatedAt": "2026-12-22T10:29:01.337Z",
-    "lastCompletedAt": null
+    "lastCompletedAt": null,
+    "blocks": [
+      {
+        "id": "blk-d016-1",
+        "type": "amrap",
+        "title": "Warmup AMRAP",
+        "durationMin": 10,
+        "workSec": 0,
+        "restSec": 0,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d016-1",
+            "name": "Walkout to Push-up mit 6 Sek. Hold (+1)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 1,
+            "restSec": 0,
+            "note": "+1 pro Runde · 6 Sek. Hold"
+          },
+          {
+            "id": "ex-d016-2",
+            "name": "Squat-Jumps mit 6 Sek. Bottom Hold (+1)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 1,
+            "restSec": 0,
+            "note": "+1 pro Runde · 6 Sek. Bottom Hold"
+          },
+          {
+            "id": "ex-d016-3",
+            "name": "Burpee mit 6 Sek. High-Run",
+            "mode": "reps",
+            "sets": 1,
+            "target": 1,
+            "restSec": 0,
+            "note": "6 Sek. High-Run"
+          }
+        ]
+      },
+      {
+        "id": "blk-d016-2",
+        "type": "hiit",
+        "title": "Block 1 · 90 Sek. Intervall",
+        "durationMin": 10,
+        "workSec": 90,
+        "restSec": 30,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d016-4",
+            "name": "Wide-Grip Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "Breiter Griff · explosiv hoch, kontrolliert ablassen"
+          },
+          {
+            "id": "ex-d016-5",
+            "name": "Slow-Dips (3,0,3)",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "3s runter, keine Pause unten, 3s hoch"
+          },
+          {
+            "id": "ex-d016-6",
+            "name": "Decline Push-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "Füße oben auf der Bank"
+          },
+          {
+            "id": "ex-d016-7",
+            "name": "Commando Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "Seitlicher Griff, Kopf abwechselnd links/rechts"
+          },
+          {
+            "id": "ex-d016-8",
+            "name": "Wide Push-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "Breiter Liegestütz"
+          },
+          {
+            "id": "ex-d016-9",
+            "name": "Hanging Leg Raises / Knieheben",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "An der Stange, gestreckte Beine oder Knie"
+          },
+          {
+            "id": "ex-d016-10",
+            "name": "Chin-Ups (Untergriff)",
+            "mode": "time",
+            "sets": 1,
+            "target": 90,
+            "restSec": 30,
+            "note": "Block-Finisher"
+          }
+        ]
+      },
+      {
+        "id": "blk-d016-3",
+        "type": "hiit",
+        "title": "Block 2 · 60 Sek. Intervall",
+        "durationMin": 10,
+        "workSec": 60,
+        "restSec": 30,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "exercises": [
+          {
+            "id": "ex-d016-11",
+            "name": "Close-Grip Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": "Enger Obergriff"
+          },
+          {
+            "id": "ex-d016-12",
+            "name": "Bench Dips (2s Pause unten)",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": "Unten 2 Sek. halten, dann explosiv hoch"
+          },
+          {
+            "id": "ex-d016-13",
+            "name": "Diamond Push-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": "Trizeps-Burnout"
+          },
+          {
+            "id": "ex-d016-14",
+            "name": "Typewriter Pull-Ups",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": "Hochziehen & seitlich verschieben"
+          },
+          {
+            "id": "ex-d016-15",
+            "name": "L-Sit-Hold",
+            "mode": "time",
+            "sets": 1,
+            "target": 60,
+            "restSec": 30,
+            "note": "Bei Ermüdung in Tuck-Sit wechseln"
+          }
+        ]
+      },
+      {
+        "id": "blk-d016-4",
+        "type": "hiit",
+        "title": "Block 3 · 45 Sek. HIIT Finisher",
+        "durationMin": 10,
+        "workSec": 45,
+        "restSec": 15,
+        "rounds": 1,
+        "restAfterBlockSec": 0,
+        "exercises": [
+          {
+            "id": "ex-d016-16",
+            "name": "Spiderman Climbers",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": "Knie außen zum Ellbogen"
+          },
+          {
+            "id": "ex-d016-17",
+            "name": "Burpee mit Tuck-Jump",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": "Beim Sprung Knie explosiv an die Brust"
+          },
+          {
+            "id": "ex-d016-18",
+            "name": "Chin-Ups (Max Reps)",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": "Wenn nichts mehr geht: oben im Iso-Hold halten"
+          },
+          {
+            "id": "ex-d016-19",
+            "name": "Explosive Switch Lunges",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": "Hohe Frequenz für den Kreislauf"
+          },
+          {
+            "id": "ex-d016-20",
+            "name": "Plank Hold mit Shoulder Taps",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": "Rumpf steinhart halten"
+          },
+          {
+            "id": "ex-d016-21",
+            "name": "Dead Hang",
+            "mode": "time",
+            "sets": 1,
+            "target": 45,
+            "restSec": 15,
+            "note": "Bis sich die Finger öffnen"
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "drive-017",
