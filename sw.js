@@ -2,7 +2,7 @@
    WorkoutHub — Service Worker (Offline-First App Shell Caching)
    ========================================================================== */
 
-const CACHE_NAME = 'workouthub-v5';
+const CACHE_NAME = 'workouthub-v6';
 
 const APP_ASSETS = [
   './',
