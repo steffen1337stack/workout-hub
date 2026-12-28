@@ -796,6 +796,48 @@ test('TabataFlowEngine runs the full 32-minute alternating Odd/Even EMOM workout
   const done = engine.completeCurrentPhase();
   assert.equal(done.phase, 'complete');
   assert.equal(done.completed, true);
+  assert.equal(engine.getProgress().pct, 100);
+});
+
+test('TabataFlowEngine.getProgress updates live during active timer and immediately on skip/jump', () => {
+  const workout = {
+    id: 'w-progress',
+    title: 'Progress Test',
+    blocks: [
+      {
+        id: 'b1',
+        type: 'emom',
+        title: 'Block 1',
+        durationMin: 2,
+        restAfterBlockSec: 60,
+        exercises: [{ id: 'e1', name: 'Push Ups', mode: 'reps', sets: 1, target: 10 }],
+      },
+      {
+        id: 'b2',
+        type: 'emom',
+        title: 'Block 2',
+        durationMin: 2,
+        restAfterBlockSec: 0,
+        exercises: [{ id: 'e2', name: 'Squats', mode: 'reps', sets: 1, target: 10 }],
+      },
+    ],
+  };
+
+  const engine = new TabataFlowEngine(workout, { autoFlow: true, preset: 'exercise', prepSec: 0 });
+  engine.start(); // Step 0 of 4 (Block 1 Min 1)
+
+  // Live halfway through Minute 1 -> 0.5 / 4 = 13%
+  assert.equal(engine.getProgress(0).pct, 0);
+  assert.equal(engine.getProgress(0.5).pct, 13);
+
+  // Jumping straight to Block 2 Min 1 (stepIndex = 2) -> 2 / 4 = 50% immediately!
+  engine.jumpToStep(2);
+  assert.equal(engine.getProgress(0).pct, 50);
+  assert.equal(engine.getProgress(0.5).pct, 63);
+
+  // Skipping to last minute (stepIndex = 3) -> 75%
+  engine.goToNextExercise();
+  assert.equal(engine.getProgress(0).pct, 75);
 });
 
 

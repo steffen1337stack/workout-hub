@@ -2,7 +2,7 @@
    WorkoutHub — Service Worker (Network-First + Instant Offline Fallback)
    ========================================================================== */
 
-const CACHE_NAME = 'workouthub-v13';
+const CACHE_NAME = 'workouthub-v14';
 const NETWORK_TIMEOUT_MS = 2500;
 
 const APP_ASSETS = [

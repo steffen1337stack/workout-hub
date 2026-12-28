@@ -1179,6 +1179,7 @@ function initPlayerTimers() {
     onTick: (remainingSec, progressPct) => {
       $('player-interval-display').textContent = formatTimer(remainingSec);
       $('player-interval-bar').style.width = `${progressPct}%`;
+      renderPlayerProgressUi(progressPct / 100);
       if (remainingSec > 0 && remainingSec <= 3 && phaseTimer.isRunning()) {
         audio.playTick();
       }
@@ -1374,12 +1375,18 @@ function applyPlayerTransition(transition, { skipAudio = false } = {}) {
   renderPlayerState();
 }
 
-function renderPlayerProgressUi() {
+function renderPlayerProgressUi(phaseFraction = null) {
   const engine = playerState.engine;
   if (!engine) return;
 
   const step = engine.getCurrentStep();
-  const { setsDone, setsTotal, exercisesTotal, pct } = engine.getProgress();
+  const fraction =
+    typeof phaseFraction === 'number'
+      ? phaseFraction
+      : phaseTimer.isActive()
+        ? phaseTimer.getProgressPct() / 100
+        : 0;
+  const { setsDone, setsTotal, exercisesTotal, pct } = engine.getProgress(fraction);
 
   if (engine.isMultiBlock && step && step.kind === 'amrap') {
     $('player-progress-text').textContent = `Block ${step.blockIndex + 1} von ${engine.blocks.length}`;

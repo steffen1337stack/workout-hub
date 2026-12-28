@@ -1090,7 +1090,7 @@ export class TabataFlowEngine {
     return items;
   }
 
-  getProgress() {
+  getProgress(currentPhaseFraction = 0) {
     let setsDone = 0;
     let setsTotal = 0;
     let exercisesDone = 0;
@@ -1102,7 +1102,36 @@ export class TabataFlowEngine {
       if (doneCount > 0) exercisesDone += 1;
     }
 
-    const pct = setsTotal > 0 ? Math.round((setsDone / setsTotal) * 100) : 0;
+    if (this.phase === 'complete') {
+      return {
+        setsDone,
+        setsTotal,
+        exercisesDone,
+        exercisesTotal: this.steps.length,
+        pct: 100,
+      };
+    }
+
+    // Compute smooth timeline position across steps/sets (works during AMRAP, EMOM Min 1, and after Skip/Jump)
+    let passedUnits = 0;
+    const curStepIdx = Math.max(0, Math.min(this.exIndex, this.completedSets.length - 1));
+    for (let i = 0; i < curStepIdx; i += 1) {
+      passedUnits += this.completedSets[i].length;
+    }
+    const curFlags = this.completedSets[curStepIdx] || [];
+    passedUnits += Math.max(0, Math.min(this.setIndex, curFlags.length));
+
+    const effPhase = this.getEffectivePhase();
+    const clampedFraction = Math.max(0, Math.min(1, Number(currentPhaseFraction) || 0));
+    if (effPhase === 'work') {
+      passedUnits += clampedFraction;
+    } else if (effPhase === 'rest') {
+      passedUnits += 1;
+    }
+
+    const effectiveProgress = Math.min(setsTotal, Math.max(setsDone, passedUnits));
+    const pct = setsTotal > 0 ? Math.min(100, Math.round((effectiveProgress / setsTotal) * 100)) : 0;
+
     return {
       setsDone,
       setsTotal,
