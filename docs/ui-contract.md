@@ -155,8 +155,8 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
     - Runden-Zähler: `#btn-amrap-sub-round` (`−`), `#player-amrap-rounds-count` (z. B. `0 Runden` / `1 Runde` / `3 Runden`), `#btn-amrap-add-round` (`+ 1 Runde`)
     - Gleichzeitige Übungsliste: `#player-amrap-exercises-list` (`<ol>`, alle Übungen des AMRAP-Blocks mit `.amrap-ex-row`)
   - **EMOM-Panel (`#player-emom-panel`):** `hidden = false` nur bei `data-block-type="emom"` (während des aktiven EMOM-Blocks inkl. EMOM-Rest-Time; bei Block-Pause danach `hidden = true`):
-    - Minuten- & Rest-Time-Leiste: `#player-emom-minute-label` (z. B. `Minute 1 von 2`) + Toggle-Button `#btn-emom-done` (`aria-pressed="false|true"`, Beschriftung z. B. `Fertig → Rest-Time` / `In Rest-Time ✓`; schaltet `#view-player[data-phase]` auf `"rest"` für den Rest der laufenden 60s und beim Start der nächsten Minute automatisch zurück auf `"work"` + `aria-pressed="false"`)
-    - Gleichzeitige Übungsliste pro Minute: `#player-emom-exercises-list` (`<ol>`, wiederverwendet `.amrap-ex-row` mit Cyan/Teal-Nummern-Badge)
+    - Minuten-, Slot- & Rest-Time-Leiste: `#player-emom-minute-label` (z. B. `Minute 1 von 10`), `#player-emom-slot-badge` (`hidden` bei normalem 1-Slot-EMOM; bei wechselndem A/B-EMOM `hidden = false` mit `data-emom-slot="0"` [Cyan: `Minute A · Ungerade`] bzw. `data-emom-slot="1"` [Indigo: `Minute B · Gerade`]) + Toggle-Button `#btn-emom-done` (`aria-pressed="false|true"`, Beschriftung z. B. `Fertig → Rest-Time` / `In Rest-Time ✓`; schaltet `#view-player[data-phase]` auf `"rest"` für den Rest der laufenden 60s und beim Start der nächsten Minute automatisch zurück auf `"work"` + `aria-pressed="false"`)
+    - Gleichzeitige Übungsliste pro Minute: `#player-emom-exercises-list` (`<ol>`, wiederverwendet `.amrap-ex-row`; Nummern-Badges färben sich per CSS automatisch Cyan für Slot A und Indigo für Slot B)
   - Satz-Kacheln (HIIT/Standard): `#player-sets-grid`
 - **Vorschau „Als Nächstes“ (`#player-up-next`):**
   - `#player-up-next-label` (`"Als Nächstes"` / `"Gleich startet"`), `#player-next-name`, `#player-next-target`
@@ -265,7 +265,31 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
   </ol>
 </article>
 ```
-*(Für EMOM-Blöcke: `data-block-type="emom"`, Badge `.badge--emom` „EMOM“, Meta z. B. `2 Min. EMOM · je 60s` + optional `Pause danach: 60s`. Für HIIT-Blöcke: `data-block-type="hiit"`, Badge `.badge--hiit` „HIIT“, Meta z. B. `90s Arbeit · 30s Pause · 1 Runde` + optional `Pause danach: 60s`.)*
+*(Für EMOM-Blöcke: `data-block-type="emom"`, Badge `.badge--emom` „EMOM“, Meta z. B. `2 Min. EMOM · je 60s` bzw. `10 Min. EMOM · Wechselnd A/B` + optional `Pause danach: 60s`. Für HIIT-Blöcke: `data-block-type="hiit"`, Badge `.badge--hiit` „HIIT“, Meta z. B. `90s Arbeit · 30s Pause · 1 Runde` + optional `Pause danach: 60s`.)*
+
+**Alternierender A/B-EMOM in `#detail-blocks-list` (wenn `emomSlots.length >= 2`):**
+```html
+<div class="detail-emom-slots">
+  <div class="detail-emom-slot" data-emom-slot="0">
+    <div class="detail-emom-slot__head">
+      <span class="emom-slot-pill" data-emom-slot="0">A</span>
+      <span class="detail-emom-slot__title">Minute A · Ungerade (1, 3, 5, …)</span>
+    </div>
+    <ol class="exercise-list">
+      <!-- .exercise-row Items für Slot A -->
+    </ol>
+  </div>
+  <div class="detail-emom-slot" data-emom-slot="1">
+    <div class="detail-emom-slot__head">
+      <span class="emom-slot-pill" data-emom-slot="1">B</span>
+      <span class="detail-emom-slot__title">Minute B · Gerade (2, 4, 6, …)</span>
+    </div>
+    <ol class="exercise-list">
+      <!-- .exercise-row Items für Slot B -->
+    </ol>
+  </div>
+</div>
+```
 
 ### 5.3 Editor-Block-Card & Editor-Exercise-Item (in `#editor-blocks-list`)
 ```html
@@ -302,7 +326,7 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
     </div>
   </div>
 
-  <!-- Typ-spezifische Einstellungen: EMOM (.editor-block-settings--emom)
+  <!-- Typ-spezifische Einstellungen: EMOM (.editor-block-settings--emom) + Wechselmodus-Toggle
   <div class="editor-block-settings editor-block-settings--emom">
     <div class="field">
       <label class="field__label">EMOM-Minuten</label>
@@ -311,6 +335,43 @@ Die CSS-Farbcodierung (`.badge[data-category="..."]` etc.) erwartet exakt diese 
     <div class="field">
       <label class="field__label">Pause nach Block (s)</label>
       <input type="number" class="input tabular-nums" data-block-field="restAfterBlockSec" min="0" max="600" value="60" inputmode="numeric">
+    </div>
+  </div>
+  <div class="segmented" role="group" aria-label="EMOM-Modus">
+    <button type="button" class="segmented__btn is-active" data-block-field="emomMode" data-value="single" aria-pressed="true">Jede Minute gleich</button>
+    <button type="button" class="segmented__btn" data-block-field="emomMode" data-value="alternating" aria-pressed="false">Wechselnd (A / B)</button>
+  </div>
+  -->
+
+  <!-- Bei EMOM + emomMode="alternating": zwei Unterbereiche in .editor-emom-slots
+  <div class="editor-emom-slots">
+    <div class="editor-emom-slot" data-slot-index="0" data-emom-slot="0">
+      <div class="editor-emom-slot__head">
+        <span class="editor-emom-slot__title-wrap">
+          <span class="emom-slot-pill" data-emom-slot="0">A</span>
+          <span class="editor-emom-slot__title">Minute A (1, 3, 5, …)</span>
+        </span>
+      </div>
+      <div class="editor-emom-slot__exercises">
+        <!-- .editor-exercise-item mit data-block-index="0" data-slot-index="0" data-exercise-index="0" -->
+      </div>
+      <button type="button" class="btn btn--dashed btn--sm btn--block" data-block-action="add-slot-exercise" data-block-index="0" data-slot-index="0">
+        + Übung in Minute A
+      </button>
+    </div>
+    <div class="editor-emom-slot" data-slot-index="1" data-emom-slot="1">
+      <div class="editor-emom-slot__head">
+        <span class="editor-emom-slot__title-wrap">
+          <span class="emom-slot-pill" data-emom-slot="1">B</span>
+          <span class="editor-emom-slot__title">Minute B (2, 4, 6, …)</span>
+        </span>
+      </div>
+      <div class="editor-emom-slot__exercises">
+        <!-- .editor-exercise-item mit data-block-index="0" data-slot-index="1" data-exercise-index="0" -->
+      </div>
+      <button type="button" class="btn btn--dashed btn--sm btn--block" data-block-action="add-slot-exercise" data-block-index="0" data-slot-index="1">
+        + Übung in Minute B
+      </button>
     </div>
   </div>
   -->

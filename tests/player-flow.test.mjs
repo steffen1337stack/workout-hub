@@ -9,6 +9,7 @@ import {
   resolveExerciseDurations,
 } from '../js/player-flow.js';
 import { MemoryStorage, WorkoutStore } from '../js/store.js';
+import { DRIVE_WORKOUTS } from '../js/drive-workouts.js';
 
 function makeSampleWorkout() {
   return {
@@ -672,6 +673,130 @@ test('TabataFlowEngine runs consecutive EMOM blocks (default 2 Min.), no extra r
   assert.equal(s7.phase, 'complete');
   assert.equal(s7.completed, true);
 });
+
+test('TabataFlowEngine runs the full 32-minute alternating Odd/Even EMOM workout across all 3 blocks (A/B slots + 60s block pauses)', () => {
+  const oddEvenWorkout = DRIVE_WORKOUTS.find((w) => w.id === 'custom-emom-oddeven');
+  assert.ok(oddEvenWorkout, 'Expected custom-emom-oddeven in DRIVE_WORKOUTS');
+  assert.equal(oddEvenWorkout.durationMin, 32);
+  assert.equal(oddEvenWorkout.blocks.length, 3);
+
+  const engine = new TabataFlowEngine(oddEvenWorkout, {
+    autoFlow: true,
+    preset: 'exercise',
+    prepSec: 5,
+  });
+
+  assert.equal(engine.steps.length, 30); // 10 + 10 + 10 minutes
+
+  // Prep -> Block 1 Minute 1 (Slot A · Ungerade)
+  const prep = engine.start();
+  assert.equal(prep.phase, 'prep');
+  assert.match(engine.getUpNextInfo().name, /Block 1.*Minute A/);
+
+  const b1m1 = engine.completeCurrentPhase();
+  assert.equal(b1m1.phase, 'work');
+  assert.equal(b1m1.durationSec, 60);
+  assert.equal(engine.getCurrentStep().blockIndex, 0);
+  assert.equal(engine.getCurrentStep().emomMinute, 1);
+  assert.equal(engine.getCurrentStep().emomSlotIndex, 0);
+  assert.equal(engine.getCurrentStep().emomSlotsCount, 2);
+  assert.match(engine.getCurrentStep().emomSlotLabel, /Minute A · Ungerade/);
+  assert.deepEqual(
+    engine.getCurrentStep().emomExercises.map((e) => e.name),
+    ['Push Ups', 'Goblet Squats', 'Single Leg V-Ups']
+  );
+
+  // UpNext during Block 1 Min 1 previews Min 2 Slot B + its exercises
+  const upNextM2 = engine.getUpNextInfo();
+  assert.match(upNextM2.name, /Minute 2 von 10.*Minute B · Gerade.*Thrusters/);
+
+  // Queue shows Block 2 (stepIndex 10) & Block 3 (stepIndex 20) as 2 compact entries
+  const queue = engine.getUpcomingItems();
+  assert.equal(queue.length, 2);
+  assert.equal(queue[0].stepIndex, 10);
+  assert.equal(queue[0].blockTitle, 'Block 2 (Min. 12–21)');
+  assert.equal(queue[1].stepIndex, 20);
+  assert.equal(queue[1].blockTitle, 'Block 3 (Min. 23–32)');
+
+  // Block 1 Min 2 (Slot B · Gerade)
+  const b1m2 = engine.completeCurrentPhase();
+  assert.equal(b1m2.phase, 'work');
+  assert.equal(b1m2.durationSec, 60);
+  assert.equal(engine.getCurrentStep().emomMinute, 2);
+  assert.equal(engine.getCurrentStep().emomSlotIndex, 1);
+  assert.deepEqual(
+    engine.getCurrentStep().emomExercises.map((e) => e.name),
+    ['Thrusters', 'Mountain Climbers', 'Jump Switch Lunges']
+  );
+
+  // Advance through Block 1 Minutes 3..10 (alternating A/B/A/B...)
+  for (let m = 3; m <= 10; m += 1) {
+    const res = engine.completeCurrentPhase();
+    assert.equal(res.phase, 'work');
+    assert.equal(engine.getCurrentStep().emomMinute, m);
+    assert.equal(engine.getCurrentStep().emomSlotIndex, (m - 1) % 2);
+  }
+  assert.equal(engine.getCurrentStep().emomMinute, 10);
+  assert.equal(engine.getCurrentStep().emomSlotIndex, 1); // Minute 10 = Slot B
+
+  // Block 1 finishes -> 60s Block Pause previewing Block 2 + Slot A
+  const pause1 = engine.completeCurrentPhase();
+  assert.equal(pause1.phase, 'rest');
+  assert.equal(pause1.durationSec, 60);
+  assert.match(engine.getUpNextInfo().name, /Block 2.*Minute A · Gerade/);
+
+  // Block 2 Min 1 = Slot A (Chest Press, Glute Bridge (DB), Bicycles)
+  const b2m1 = engine.completeCurrentPhase();
+  assert.equal(b2m1.phase, 'work');
+  assert.equal(engine.getCurrentStep().blockIndex, 1);
+  assert.equal(engine.getCurrentStep().emomMinute, 1);
+  assert.equal(engine.getCurrentStep().emomSlotIndex, 0);
+  assert.deepEqual(
+    engine.getCurrentStep().emomExercises.map((e) => e.name),
+    ['Chest Press', 'Glute Bridge (DB)', 'Bicycles']
+  );
+
+  // Block 2 Min 2 = Slot B (Upright Rows, Dumbbell Swing, Half Burpees)
+  engine.completeCurrentPhase();
+  assert.equal(engine.getCurrentStep().emomSlotIndex, 1);
+  assert.deepEqual(
+    engine.getCurrentStep().emomExercises.map((e) => e.name),
+    ['Upright Rows', 'Dumbbell Swing', 'Half Burpees']
+  );
+
+  // Finish Block 2 (Min 3..10) -> 60s Block Pause
+  for (let m = 3; m <= 10; m += 1) {
+    engine.completeCurrentPhase();
+  }
+  const pause2 = engine.completeCurrentPhase();
+  assert.equal(pause2.phase, 'rest');
+  assert.equal(pause2.durationSec, 60);
+  assert.match(engine.getUpNextInfo().name, /Block 3.*Minute A · Ungerade/);
+
+  // Block 3 Min 1..10 -> Complete!
+  const b3m1 = engine.completeCurrentPhase();
+  assert.equal(b3m1.phase, 'work');
+  assert.equal(engine.getCurrentStep().blockIndex, 2);
+  assert.deepEqual(
+    engine.getCurrentStep().emomExercises.map((e) => e.name),
+    ['Bent Over Rows', 'Suitcase Squat', 'High Knees']
+  );
+
+  const b3m2 = engine.completeCurrentPhase();
+  assert.equal(b3m2.phase, 'work');
+  assert.deepEqual(
+    engine.getCurrentStep().emomExercises.map((e) => e.name),
+    ['Jump Squats', 'DB Snatch (R)', 'DB Snatch (L)', 'Spider Climbers']
+  );
+
+  for (let m = 3; m <= 10; m += 1) {
+    engine.completeCurrentPhase();
+  }
+  const done = engine.completeCurrentPhase();
+  assert.equal(done.phase, 'complete');
+  assert.equal(done.completed, true);
+});
+
 
 
 

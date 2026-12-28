@@ -350,6 +350,75 @@ test('WorkoutStore saves and reloads EMOM blocks with default 2 Min. duration & 
   assert.equal(reloaded.blocks[0].type, 'emom');
   assert.equal(reloaded.blocks[0].durationMin, 2);
   assert.equal(reloaded.blocks[1].durationMin, 3);
+  assert.equal(reloaded.userEdited, true);
+});
+
+test('WorkoutStore saves & duplicates alternating A/B emomSlots and runs append-only v5 -> v6 migration without overwriting user workouts', () => {
+  // 1) Save & duplicate alternating A/B EMOM block
+  const mem = new MemoryStorage();
+  const storeA = new WorkoutStore({ storage: mem, seedDefaults: false });
+  storeA.load();
+
+  const saved = storeA.saveWorkout({
+    title: 'Mein A/B EMOM',
+    category: 'hiit',
+    blocks: [
+      {
+        type: 'emom',
+        title: 'Wechsel-Block',
+        durationMin: 6,
+        restAfterBlockSec: 0,
+        emomSlots: [
+          { label: 'Minute A · Ungerade', exercises: [{ name: 'Push Ups', mode: 'reps', sets: 1, target: 10 }] },
+          { label: 'Minute B · Gerade', exercises: [{ name: 'Squats', mode: 'reps', sets: 1, target: 15 }] },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(saved.userEdited, true);
+  assert.equal(saved.blocks[0].emomSlots.length, 2);
+  assert.equal(saved.blocks[0].exercises.length, 2);
+  assert.equal(saved.exercises.length, 2);
+
+  const copy = storeA.duplicateWorkout(saved.id);
+  assert.equal(copy.blocks[0].emomSlots.length, 2);
+  assert.notEqual(copy.blocks[0].emomSlots[0].id, saved.blocks[0].emomSlots[0].id);
+  assert.notEqual(copy.blocks[0].emomSlots[0].exercises[0].id, saved.blocks[0].emomSlots[0].exercises[0].id);
+
+  // 2) Append-only v5 -> v6 migration adds custom-emom-oddeven while leaving all existing workouts intact
+  const v5Storage = new MemoryStorage();
+  v5Storage.setItem(
+    DATA_STORAGE_KEY,
+    JSON.stringify({
+      schemaVersion: 5,
+      seeded: true,
+      workouts: [
+        {
+          id: 'drive-005',
+          title: 'Mein editiertes KI-Workout',
+          userEdited: true,
+          favorite: true,
+          exercises: [{ name: 'Eigene Übung', mode: 'reps', sets: 3, target: 10 }],
+        },
+      ],
+      history: [{ id: 'h-v5-1', workoutId: 'drive-005', workoutTitle: 'Mein editiertes KI-Workout', durationSec: 1200 }],
+    })
+  );
+
+  const migrated = new WorkoutStore({ storage: v5Storage });
+  migrated.load();
+
+  const addedOddEven = migrated.getWorkoutById('custom-emom-oddeven');
+  assert.ok(addedOddEven, 'Expected custom-emom-oddeven to be appended in v5 -> v6 migration');
+  assert.equal(addedOddEven.blocks.length, 3);
+  assert.equal(addedOddEven.blocks[0].emomSlots.length, 2);
+
+  // Existing user-edited workout & history remain 100% untouched
+  const userW = migrated.getWorkoutById('drive-005');
+  assert.equal(userW.title, 'Mein editiertes KI-Workout');
+  assert.equal(userW.exercises.length, 1);
+  assert.equal(migrated.getHistory().length, 1);
 });
 
 test('WorkoutStore throws clear error on corrupt JSON in storage', () => {

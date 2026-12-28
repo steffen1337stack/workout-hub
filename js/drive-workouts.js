@@ -1,8 +1,617 @@
 /* ==========================================================================
-   WorkoutHub — Imported Google Drive & Custom Workouts (112 Workouts)
+   WorkoutHub — Imported Google Drive & Custom Workouts (113 Workouts)
    ========================================================================== */
 
 export const DRIVE_WORKOUTS = [
+  {
+    "id": "custom-emom-oddeven",
+    "title": "Workout // EMOM (Odd/Even 32 Min)",
+    "category": "hiit",
+    "difficulty": "intensiv",
+    "durationMin": 32,
+    "source": "manual",
+    "notes": "Alternating Odd/Even EMOM — 3 Blöcke à 10 Min. mit je 60 Sek. Pause (Min. 11 & Min. 22).\nVideo: https://www.youtube.com/watch?v=SFw0U4pw11E&t=49s",
+    "favorite": true,
+    "userEdited": false,
+    "exercises": [
+      {
+        "id": "ex-oe-1",
+        "name": "Push Ups",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-2",
+        "name": "Goblet Squats",
+        "mode": "reps",
+        "sets": 1,
+        "target": 5,
+        "restSec": 0,
+        "note": "oder 10 Wdh. (advanced)"
+      },
+      {
+        "id": "ex-oe-3",
+        "name": "Single Leg V-Ups",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-4",
+        "name": "Thrusters",
+        "mode": "reps",
+        "sets": 1,
+        "target": 5,
+        "restSec": 0,
+        "note": "oder 10 Wdh. (advanced)"
+      },
+      {
+        "id": "ex-oe-5",
+        "name": "Mountain Climbers",
+        "mode": "reps",
+        "sets": 1,
+        "target": 20,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-6",
+        "name": "Jump Switch Lunges",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-7",
+        "name": "Chest Press",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-8",
+        "name": "Glute Bridge (DB)",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-9",
+        "name": "Bicycles",
+        "mode": "reps",
+        "sets": 1,
+        "target": 20,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-10",
+        "name": "Upright Rows",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-11",
+        "name": "Dumbbell Swing",
+        "mode": "reps",
+        "sets": 1,
+        "target": 5,
+        "restSec": 0,
+        "note": "oder 10 Wdh. (advanced)"
+      },
+      {
+        "id": "ex-oe-12",
+        "name": "Half Burpees",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-13",
+        "name": "Bent Over Rows",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-14",
+        "name": "Suitcase Squat",
+        "mode": "reps",
+        "sets": 1,
+        "target": 5,
+        "restSec": 0,
+        "note": "oder 10 Wdh. (advanced)"
+      },
+      {
+        "id": "ex-oe-15",
+        "name": "High Knees",
+        "mode": "reps",
+        "sets": 1,
+        "target": 20,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-16",
+        "name": "Jump Squats",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-17",
+        "name": "DB Snatch (R)",
+        "mode": "reps",
+        "sets": 1,
+        "target": 5,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-18",
+        "name": "DB Snatch (L)",
+        "mode": "reps",
+        "sets": 1,
+        "target": 5,
+        "restSec": 0,
+        "note": ""
+      },
+      {
+        "id": "ex-oe-19",
+        "name": "Spider Climbers",
+        "mode": "reps",
+        "sets": 1,
+        "target": 10,
+        "restSec": 0,
+        "note": ""
+      }
+    ],
+    "createdAt": "2026-12-28T19:00:00.000Z",
+    "updatedAt": "2026-12-28T19:00:00.000Z",
+    "lastCompletedAt": null,
+    "blocks": [
+      {
+        "id": "blk-emom-oe-1",
+        "type": "emom",
+        "title": "Block 1 (Min. 1–10)",
+        "durationMin": 10,
+        "workSec": 0,
+        "restSec": 15,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "emomSlots": [
+          {
+            "id": "slot-oe-1a",
+            "label": "Minute A · Ungerade (1, 3, 5, 7, 9)",
+            "exercises": [
+              {
+                "id": "ex-oe-1",
+                "name": "Push Ups",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-2",
+                "name": "Goblet Squats",
+                "mode": "reps",
+                "sets": 1,
+                "target": 5,
+                "restSec": 0,
+                "note": "oder 10 Wdh. (advanced)"
+              },
+              {
+                "id": "ex-oe-3",
+                "name": "Single Leg V-Ups",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              }
+            ]
+          },
+          {
+            "id": "slot-oe-1b",
+            "label": "Minute B · Gerade (2, 4, 6, 8, 10)",
+            "exercises": [
+              {
+                "id": "ex-oe-4",
+                "name": "Thrusters",
+                "mode": "reps",
+                "sets": 1,
+                "target": 5,
+                "restSec": 0,
+                "note": "oder 10 Wdh. (advanced)"
+              },
+              {
+                "id": "ex-oe-5",
+                "name": "Mountain Climbers",
+                "mode": "reps",
+                "sets": 1,
+                "target": 20,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-6",
+                "name": "Jump Switch Lunges",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              }
+            ]
+          }
+        ],
+        "exercises": [
+          {
+            "id": "ex-oe-1",
+            "name": "Push Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-2",
+            "name": "Goblet Squats",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": "oder 10 Wdh. (advanced)"
+          },
+          {
+            "id": "ex-oe-3",
+            "name": "Single Leg V-Ups",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-4",
+            "name": "Thrusters",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": "oder 10 Wdh. (advanced)"
+          },
+          {
+            "id": "ex-oe-5",
+            "name": "Mountain Climbers",
+            "mode": "reps",
+            "sets": 1,
+            "target": 20,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-6",
+            "name": "Jump Switch Lunges",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-emom-oe-2",
+        "type": "emom",
+        "title": "Block 2 (Min. 12–21)",
+        "durationMin": 10,
+        "workSec": 0,
+        "restSec": 15,
+        "rounds": 1,
+        "restAfterBlockSec": 60,
+        "emomSlots": [
+          {
+            "id": "slot-oe-2a",
+            "label": "Minute A · Gerade (12, 14, 16, 18, 20)",
+            "exercises": [
+              {
+                "id": "ex-oe-7",
+                "name": "Chest Press",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-8",
+                "name": "Glute Bridge (DB)",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-9",
+                "name": "Bicycles",
+                "mode": "reps",
+                "sets": 1,
+                "target": 20,
+                "restSec": 0,
+                "note": ""
+              }
+            ]
+          },
+          {
+            "id": "slot-oe-2b",
+            "label": "Minute B · Ungerade (13, 15, 17, 19, 21)",
+            "exercises": [
+              {
+                "id": "ex-oe-10",
+                "name": "Upright Rows",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-11",
+                "name": "Dumbbell Swing",
+                "mode": "reps",
+                "sets": 1,
+                "target": 5,
+                "restSec": 0,
+                "note": "oder 10 Wdh. (advanced)"
+              },
+              {
+                "id": "ex-oe-12",
+                "name": "Half Burpees",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              }
+            ]
+          }
+        ],
+        "exercises": [
+          {
+            "id": "ex-oe-7",
+            "name": "Chest Press",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-8",
+            "name": "Glute Bridge (DB)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-9",
+            "name": "Bicycles",
+            "mode": "reps",
+            "sets": 1,
+            "target": 20,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-10",
+            "name": "Upright Rows",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-11",
+            "name": "Dumbbell Swing",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": "oder 10 Wdh. (advanced)"
+          },
+          {
+            "id": "ex-oe-12",
+            "name": "Half Burpees",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          }
+        ]
+      },
+      {
+        "id": "blk-emom-oe-3",
+        "type": "emom",
+        "title": "Block 3 (Min. 23–32)",
+        "durationMin": 10,
+        "workSec": 0,
+        "restSec": 15,
+        "rounds": 1,
+        "restAfterBlockSec": 0,
+        "emomSlots": [
+          {
+            "id": "slot-oe-3a",
+            "label": "Minute A · Ungerade (23, 25, 27, 29, 31)",
+            "exercises": [
+              {
+                "id": "ex-oe-13",
+                "name": "Bent Over Rows",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-14",
+                "name": "Suitcase Squat",
+                "mode": "reps",
+                "sets": 1,
+                "target": 5,
+                "restSec": 0,
+                "note": "oder 10 Wdh. (advanced)"
+              },
+              {
+                "id": "ex-oe-15",
+                "name": "High Knees",
+                "mode": "reps",
+                "sets": 1,
+                "target": 20,
+                "restSec": 0,
+                "note": ""
+              }
+            ]
+          },
+          {
+            "id": "slot-oe-3b",
+            "label": "Minute B · Gerade (24, 26, 28, 30, 32)",
+            "exercises": [
+              {
+                "id": "ex-oe-16",
+                "name": "Jump Squats",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-17",
+                "name": "DB Snatch (R)",
+                "mode": "reps",
+                "sets": 1,
+                "target": 5,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-18",
+                "name": "DB Snatch (L)",
+                "mode": "reps",
+                "sets": 1,
+                "target": 5,
+                "restSec": 0,
+                "note": ""
+              },
+              {
+                "id": "ex-oe-19",
+                "name": "Spider Climbers",
+                "mode": "reps",
+                "sets": 1,
+                "target": 10,
+                "restSec": 0,
+                "note": ""
+              }
+            ]
+          }
+        ],
+        "exercises": [
+          {
+            "id": "ex-oe-13",
+            "name": "Bent Over Rows",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-14",
+            "name": "Suitcase Squat",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": "oder 10 Wdh. (advanced)"
+          },
+          {
+            "id": "ex-oe-15",
+            "name": "High Knees",
+            "mode": "reps",
+            "sets": 1,
+            "target": 20,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-16",
+            "name": "Jump Squats",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-17",
+            "name": "DB Snatch (R)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-18",
+            "name": "DB Snatch (L)",
+            "mode": "reps",
+            "sets": 1,
+            "target": 5,
+            "restSec": 0,
+            "note": ""
+          },
+          {
+            "id": "ex-oe-19",
+            "name": "Spider Climbers",
+            "mode": "reps",
+            "sets": 1,
+            "target": 10,
+            "restSec": 0,
+            "note": ""
+          }
+        ]
+      }
+    ]
+  },
   {
     "id": "custom-croc-v1",
     "title": "Core Burn -- Variante 1 (Classic)",

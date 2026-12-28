@@ -143,6 +143,9 @@ function buildBlockMetaLabel(block, timing) {
     return `${block.durationMin} Min. AMRAP`;
   }
   if (block.type === 'emom') {
+    if (Array.isArray(block.emomSlots) && block.emomSlots.length >= 2) {
+      return `${block.durationMin} Min. · A/B Wechsel`;
+    }
     return `${block.durationMin} Min. · je 60s`;
   }
   const roundsPart = block.rounds > 1 ? ` · ${block.rounds} Runden` : '';
@@ -224,16 +227,20 @@ export class TabataFlowEngine {
 
       if (block.type === 'emom') {
         const totalMins = Math.max(1, Math.round(Number(block.durationMin) || 2));
-        const placeholderEx = blockExercises[0] || {
-          id: block.id,
-          name: block.title,
-          mode: 'time',
-          sets: 1,
-          target: 60,
-          restSec: 0,
-          note: '',
-        };
+        const hasSlots = Array.isArray(block.emomSlots) && block.emomSlots.length >= 2;
         for (let m = 1; m <= totalMins; m += 1) {
+          const slotIdx = hasSlots ? (m - 1) % block.emomSlots.length : null;
+          const slot = hasSlots ? block.emomSlots[slotIdx] : null;
+          const slotExercises = hasSlots ? slot.exercises || [] : blockExercises;
+          const placeholderEx = slotExercises[0] || blockExercises[0] || {
+            id: block.id,
+            name: block.title,
+            mode: 'time',
+            sets: 1,
+            target: 60,
+            restSec: 0,
+            note: '',
+          };
           steps.push({
             stepIndex,
             kind: 'emom',
@@ -246,7 +253,10 @@ export class TabataFlowEngine {
             amrapRounds: 0,
             emomMinute: m,
             emomMinutesTotal: totalMins,
-            emomExercises: blockExercises,
+            emomSlotIndex: slotIdx,
+            emomSlotLabel: slot ? slot.label : '',
+            emomSlotsCount: hasSlots ? block.emomSlots.length : 1,
+            emomExercises: slotExercises,
             emomDoneInMinute: false,
             exercise: placeholderEx,
             exerciseIndexInBlock: m - 1,
@@ -852,10 +862,15 @@ export class TabataFlowEngine {
         };
       }
       if (currentStep.kind === 'emom') {
+        const hasSlots = currentStep.emomSlotsCount >= 2;
         return {
           label: 'Gleich startet',
-          name: currentStep.blockTitle,
-          target: `${currentStep.emomMinutesTotal} Min. EMOM · je 60s`,
+          name: hasSlots
+            ? `${currentStep.blockTitle} · ${currentStep.emomSlotLabel}`
+            : currentStep.blockTitle,
+          target: hasSlots
+            ? `${currentStep.emomMinutesTotal} Min. EMOM · A/B`
+            : `${currentStep.emomMinutesTotal} Min. EMOM · je 60s`,
           isFinish: false,
         };
       }
@@ -907,7 +922,20 @@ export class TabataFlowEngine {
     }
 
     if (nextStep.kind === 'emom') {
+      const hasSlots = nextStep.emomSlotsCount >= 2;
       if (!isBlockChange) {
+        if (hasSlots) {
+          const exPreview = (nextStep.emomExercises || []).map((e) => e.name).slice(0, 2).join(', ');
+          const exEllipsis = (nextStep.emomExercises || []).length > 2 ? '…' : '';
+          return {
+            label: 'Als Nächstes',
+            name: `Minute ${nextStep.emomMinute} von ${nextStep.emomMinutesTotal} · ${nextStep.emomSlotLabel}${
+              exPreview ? ` (${exPreview}${exEllipsis})` : ''
+            }`,
+            target: '60 Sek.',
+            isFinish: false,
+          };
+        }
         return {
           label: 'Als Nächstes',
           name: `Minute ${nextStep.emomMinute} von ${nextStep.emomMinutesTotal} (EMOM)`,
@@ -920,8 +948,10 @@ export class TabataFlowEngine {
         : `Block ${nextStep.blockIndex + 1}: ${nextStep.blockTitle}`;
       return {
         label: `Nächster Block (${nextStep.blockIndex + 1}/${this.blocks.length})`,
-        name: titleDisplay,
-        target: `${nextStep.emomMinutesTotal} Min. EMOM · je 60s`,
+        name: hasSlots ? `${titleDisplay} · ${nextStep.emomSlotLabel}` : titleDisplay,
+        target: hasSlots
+          ? `${nextStep.emomMinutesTotal} Min. EMOM · A/B`
+          : `${nextStep.emomMinutesTotal} Min. EMOM · je 60s`,
         isFinish: false,
       };
     }
@@ -1007,11 +1037,15 @@ export class TabataFlowEngine {
           meta: `${step.durationMin} Min. AMRAP`,
         });
       } else if (step.kind === 'emom') {
-        const previewNames = step.emomExercises.map((e) => e.name).slice(0, 3).join(' · ');
+        const hasSlots = step.emomSlotsCount >= 2;
+        const previewList = hasSlots ? block.exercises || [] : step.emomExercises || [];
+        const previewNames = previewList.map((e) => e.name).slice(0, 3).join(' · ');
         const note =
-          step.emomExercises.length > 0
-            ? `${step.emomExercises.length} Übungen: ${previewNames}${step.emomExercises.length > 3 ? ' …' : ''}`
-            : '';
+          previewList.length > 0
+            ? `${hasSlots ? 'A/B Wechsel · ' : ''}${previewList.length} Übungen: ${previewNames}${previewList.length > 3 ? ' …' : ''}`
+            : hasSlots
+              ? 'Wechselnd A / B'
+              : '';
         items.push({
           stepIndex: idx,
           blockIndex: step.blockIndex,
@@ -1024,7 +1058,7 @@ export class TabataFlowEngine {
           displayNum: step.blockIndex + 1,
           name: step.blockTitle,
           note,
-          meta: `${step.emomMinutesTotal} Min. · je 60s`,
+          meta: hasSlots ? `${step.emomMinutesTotal} Min. · A/B` : `${step.emomMinutesTotal} Min. · je 60s`,
         });
       } else {
         const ex = step.exercise;

@@ -102,13 +102,36 @@ export function normalizeBlockType(value) {
   return 'hiit';
 }
 
+const DEFAULT_EMOM_SLOT_LABELS = Object.freeze([
+  'Minute A · Ungerade',
+  'Minute B · Gerade',
+]);
+
 export function createBlock(input = {}) {
   const type = normalizeBlockType(input.type);
   const defaultTitle = type === 'amrap' ? 'AMRAP-Block' : type === 'emom' ? 'EMOM' : 'HIIT-Block';
   const defaultDurationMin = type === 'emom' ? 2 : 10;
-  const exercises = Array.isArray(input.exercises)
-    ? input.exercises.filter(Boolean).map((ex) => createExercise(ex))
-    : [];
+
+  let emomSlots = null;
+  let exercises;
+
+  if (type === 'emom' && Array.isArray(input.emomSlots) && input.emomSlots.length >= 2) {
+    emomSlots = input.emomSlots.map((slot, idx) => ({
+      id: slot && slot.id ? String(slot.id) : generateId('slot'),
+      label:
+        String(slot?.label || '').trim() ||
+        DEFAULT_EMOM_SLOT_LABELS[idx] ||
+        `Minute ${String.fromCharCode(65 + idx)}`,
+      exercises: Array.isArray(slot?.exercises)
+        ? slot.exercises.filter(Boolean).map((ex) => createExercise(ex))
+        : [],
+    }));
+    exercises = emomSlots.flatMap((s) => s.exercises);
+  } else {
+    exercises = Array.isArray(input.exercises)
+      ? input.exercises.filter(Boolean).map((ex) => createExercise(ex))
+      : [];
+  }
 
   return {
     id: input.id ? String(input.id) : generateId('blk'),
@@ -119,6 +142,7 @@ export function createBlock(input = {}) {
     restSec: Math.round(clamp(input.restSec ?? 15, 0, 600)),
     rounds: Math.round(clamp(input.rounds ?? 1, 1, 20)),
     restAfterBlockSec: Math.round(clamp(input.restAfterBlockSec ?? 60, 0, 600)),
+    emomSlots,
     exercises,
   };
 }
@@ -296,6 +320,7 @@ export function createWorkout(input = {}) {
     source: normalizeSource(input.source),
     notes: String(input.notes || '').trim(),
     favorite: Boolean(input.favorite),
+    userEdited: Boolean(input.userEdited),
     exercises,
     createdAt: input.createdAt || nowIso,
     updatedAt: input.updatedAt || nowIso,

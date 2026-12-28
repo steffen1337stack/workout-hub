@@ -440,6 +440,73 @@
   padding: var(--space-3);
 }
 
+/* Shared A/B EMOM Slot Pill */
+.emom-slot-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-extrabold);
+  line-height: 1;
+  flex-shrink: 0;
+  background: var(--cat-ausdauer-bg);
+  color: var(--cat-ausdauer-fg);
+  border: 1px solid color-mix(in srgb, var(--cat-ausdauer-fg) 30%, transparent);
+}
+
+.emom-slot-pill[data-emom-slot="1"],
+.emom-slot-pill--b {
+  background: var(--cat-kraft-bg);
+  color: var(--cat-kraft-fg);
+  border-color: color-mix(in srgb, var(--cat-kraft-fg) 30%, transparent);
+}
+
+/* Alternating A/B EMOM Sub-Groups in Detail View */
+.detail-emom-slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.detail-emom-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.detail-emom-slot:first-child {
+  padding-top: var(--space-2);
+}
+
+.detail-emom-slot__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.detail-emom-slot__title {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+}
+
+.detail-emom-slot[data-emom-slot="0"] .exercise-row__num {
+  background: var(--cat-ausdauer-bg);
+  color: var(--cat-ausdauer-fg);
+}
+
+.detail-emom-slot[data-emom-slot="1"] .exercise-row__num {
+  background: var(--cat-kraft-bg);
+  color: var(--cat-kraft-fg);
+}
+
 /* ==========================================================================
    VIEW 3: Workout-Editor
    ========================================================================== */
@@ -568,13 +635,77 @@
 
 .editor-block-card .segmented__btn {
   min-width: 0;
-  padding: 0 var(--space-2);
+  padding: 6px var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  text-align: center;
+}
+
+@media (min-width: 440px) {
+  .editor-block-card .segmented__btn {
+    font-size: var(--text-sm);
+  }
 }
 
 .editor-block-card .editor-exercise-item {
   background: var(--bg-surface);
   padding: var(--space-3);
   gap: var(--space-2);
+}
+
+/* Alternating A/B EMOM Slots inside Editor */
+.editor-emom-slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.editor-emom-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--cat-ausdauer-fg);
+}
+
+.editor-emom-slot[data-slot-index="1"],
+.editor-emom-slot[data-emom-slot="1"] {
+  border-top-color: var(--cat-kraft-fg);
+}
+
+.editor-emom-slot__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editor-emom-slot__title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.editor-emom-slot__title {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-extrabold);
+  color: var(--text-primary);
+}
+
+.editor-emom-slot__exercises {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.editor-emom-slot .editor-exercise-item {
+  background: var(--bg-surface-subtle);
 }
 
 .editor-exercise-item__nums--2 {
@@ -1198,6 +1329,39 @@
   line-height: 1.15;
 }
 
+/* High-Contrast 2-Meter A/B EMOM Slot Badge in Player */
+.player-emom-slot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 4px 11px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  background: #0e7490;
+  color: #ffffff;
+}
+
+.player-emom-slot-badge[data-emom-slot="1"] {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .player-emom-slot-badge {
+  background: #22d3ee;
+  color: #083344;
+}
+
+html[data-theme="dark"] .player-emom-slot-badge[data-emom-slot="1"] {
+  background: #818cf8;
+  color: #0f172a;
+}
+
 .player-emom-bar__done {
   flex: 1 1 176px;
   min-height: 52px;
@@ -1221,6 +1385,11 @@
 .player-emom-panel .amrap-ex-row__num {
   background: var(--cat-ausdauer-bg);
   color: var(--cat-ausdauer-fg);
+}
+
+.player-emom-panel:has(#player-emom-slot-badge:not([hidden])[data-emom-slot="1"]) .amrap-ex-row__num {
+  background: var(--cat-kraft-bg);
+  color: var(--cat-kraft-fg);
 }
 
 .player-amrap-counter {

@@ -15,9 +15,10 @@ import { generateId, toLocalDateKey } from './utils.js';
 
 export const DATA_STORAGE_KEY = 'workouthub.data.v1';
 export const PREFS_STORAGE_KEY = 'workouthub.prefs.v1';
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const BLOCK_MIGRATION_IDS = new Set(['drive-002', 'drive-005', 'drive-012', 'drive-016']);
+const V6_APPEND_IDS = ['custom-emom-oddeven'];
 
 const WEEKDAY_SHORT_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
@@ -139,6 +140,7 @@ export class WorkoutStore {
       workouts = workouts.map((w) => {
         if (freshById.has(w.id)) {
           seenIds.add(w.id);
+          if (w.userEdited) return w;
           return createWorkout({
             ...freshById.get(w.id),
             favorite: w.favorite,
@@ -163,7 +165,7 @@ export class WorkoutStore {
       );
       workouts = workouts.map((w) => {
         const hasOwnBlocks = Array.isArray(w.blocks) && w.blocks.length > 0;
-        if (!hasOwnBlocks && freshBlockWorkouts.has(w.id)) {
+        if (!w.userEdited && !hasOwnBlocks && freshBlockWorkouts.has(w.id)) {
           migrated = true;
           return createWorkout({
             ...freshBlockWorkouts.get(w.id),
@@ -176,6 +178,22 @@ export class WorkoutStore {
       if (storedVersion < 5) {
         migrated = true;
       }
+    }
+
+    // Upgrade v5 -> v6: purely additive (append-only) — adds custom-emom-oddeven only if ID & title do not yet exist
+    if (storedVersion < 6 && this._seedDefaults) {
+      const existingIds = new Set(workouts.map((w) => w.id));
+      const existingTitles = new Set(workouts.map((w) => w.title.trim().toLowerCase()));
+      const seedsToAppend = getDefaultSeedWorkouts().filter(
+        (w) =>
+          V6_APPEND_IDS.includes(w.id) &&
+          !existingIds.has(w.id) &&
+          !existingTitles.has(w.title.trim().toLowerCase())
+      );
+      if (seedsToAppend.length > 0) {
+        workouts = [...seedsToAppend, ...workouts];
+      }
+      migrated = true;
     }
 
     this._state = {
@@ -297,6 +315,7 @@ export class WorkoutStore {
         ...prev,
         ...workoutInput,
         id: prev.id,
+        userEdited: true,
         createdAt: prev.createdAt,
         lastCompletedAt: workoutInput.lastCompletedAt !== undefined ? workoutInput.lastCompletedAt : prev.lastCompletedAt,
         updatedAt: nowIso,
@@ -309,6 +328,7 @@ export class WorkoutStore {
     const created = createWorkout({
       ...workoutInput,
       id: workoutInput.id || generateId('w'),
+      userEdited: true,
       createdAt: workoutInput.createdAt || nowIso,
       updatedAt: nowIso,
     });
@@ -324,11 +344,24 @@ export class WorkoutStore {
     const nowIso = new Date().toISOString();
     const cloned = clone(original);
     const duplicatedBlocks = Array.isArray(cloned.blocks) && cloned.blocks.length > 0
-      ? cloned.blocks.map((b) => ({
-          ...b,
-          id: generateId('blk'),
-          exercises: (b.exercises || []).map((ex) => ({ ...ex, id: generateId('ex') })),
-        }))
+      ? cloned.blocks.map((b) => {
+          const dupSlots =
+            Array.isArray(b.emomSlots) && b.emomSlots.length >= 2
+              ? b.emomSlots.map((slot) => ({
+                  ...slot,
+                  id: generateId('slot'),
+                  exercises: (slot.exercises || []).map((ex) => ({ ...ex, id: generateId('ex') })),
+                }))
+              : null;
+          return {
+            ...b,
+            id: generateId('blk'),
+            emomSlots: dupSlots,
+            exercises: dupSlots
+              ? dupSlots.flatMap((s) => s.exercises)
+              : (b.exercises || []).map((ex) => ({ ...ex, id: generateId('ex') })),
+          };
+        })
       : undefined;
 
     const copy = createWorkout({
@@ -336,6 +369,7 @@ export class WorkoutStore {
       id: generateId('w'),
       title: `${original.title} (Kopie)`,
       favorite: false,
+      userEdited: true,
       lastCompletedAt: null,
       createdAt: nowIso,
       updatedAt: nowIso,

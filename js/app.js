@@ -607,11 +607,14 @@ function openWorkoutDetail(workoutId) {
       .map((block, bIdx) => {
         const isAmrap = block.type === 'amrap';
         const isEmom = block.type === 'emom';
+        const hasEmomSlots = isEmom && Array.isArray(block.emomSlots) && block.emomSlots.length >= 2;
         const badgeCls = isAmrap ? 'badge--amrap' : isEmom ? 'badge--emom' : 'badge--hiit';
         const badgeLabel = isAmrap ? 'AMRAP' : isEmom ? 'EMOM' : 'HIIT';
         const metaSpans = [];
         if (isAmrap) {
           metaSpans.push(`<span>${escapeHtml(block.durationMin)} Min. AMRAP</span>`);
+        } else if (hasEmomSlots) {
+          metaSpans.push(`<span>${escapeHtml(block.durationMin)} Min. EMOM (A / B Wechsel · je 60s)</span>`);
         } else if (isEmom) {
           metaSpans.push(`<span>${escapeHtml(block.durationMin)} Min. EMOM · je 60s</span>`);
         } else {
@@ -633,9 +636,32 @@ function openWorkoutDetail(workoutId) {
           ? block.title
           : `Block ${bIdx + 1} · ${block.title}`;
 
-        const rowsHtml = (block.exercises || [])
-          .map((ex, eIdx) => renderDetailExerciseRow(ex, eIdx, block))
-          .join('');
+        let bodyHtml = '';
+        if (hasEmomSlots) {
+          const slotsHtml = block.emomSlots
+            .map((slot, sIdx) => {
+              const letter = String.fromCharCode(65 + sIdx);
+              const slotRows = (slot.exercises || [])
+                .map((ex, eIdx) => renderDetailExerciseRow(ex, eIdx, block))
+                .join('');
+              return `
+                <div class="detail-emom-slot" data-emom-slot="${sIdx}">
+                  <div class="detail-emom-slot__head">
+                    <span class="emom-slot-pill" data-emom-slot="${sIdx}">${escapeHtml(letter)}</span>
+                    <span class="detail-emom-slot__title">${escapeHtml(slot.label)}</span>
+                  </div>
+                  <ol class="exercise-list">${slotRows}</ol>
+                </div>
+              `;
+            })
+            .join('');
+          bodyHtml = `<div class="detail-emom-slots">${slotsHtml}</div>`;
+        } else {
+          const rowsHtml = (block.exercises || [])
+            .map((ex, eIdx) => renderDetailExerciseRow(ex, eIdx, block))
+            .join('');
+          bodyHtml = `<ol class="exercise-list">${rowsHtml}</ol>`;
+        }
 
         return `
           <article class="detail-block-card" data-block-type="${escapeHtml(block.type)}">
@@ -648,7 +674,7 @@ function openWorkoutDetail(workoutId) {
                 ${metaSpans.join('')}
               </div>
             </div>
-            <ol class="exercise-list">${rowsHtml}</ol>
+            ${bodyHtml}
           </article>
         `;
       })
@@ -776,9 +802,18 @@ function syncEditorBlocksFromDom() {
     }
 
     const exRows = card.querySelectorAll('.editor-exercise-item');
+    const hasEmomSlots =
+      block.type === 'emom' && Array.isArray(block.emomSlots) && block.emomSlots.length >= 2;
+
     exRows.forEach((row) => {
       const eIdx = Number.parseInt(row.dataset.exerciseIndex, 10);
-      const ex = block.exercises[eIdx];
+      let ex;
+      if (hasEmomSlots && row.dataset.slotIndex !== undefined) {
+        const sIdx = Number.parseInt(row.dataset.slotIndex, 10);
+        ex = block.emomSlots[sIdx]?.exercises?.[eIdx];
+      } else {
+        ex = block.exercises[eIdx];
+      }
       if (!ex) return;
 
       const nameInput = row.querySelector('[data-field="name"]');
@@ -793,6 +828,10 @@ function syncEditorBlocksFromDom() {
       if (exRestInput) ex.restSec = Math.max(0, Number.parseInt(exRestInput.value, 10) || 0);
       if (noteInput) ex.note = noteInput.value;
     });
+
+    if (hasEmomSlots) {
+      block.exercises = block.emomSlots.flatMap((s) => s.exercises || []);
+    }
   });
 }
 
@@ -809,7 +848,12 @@ function renderEditorBlocks() {
   const emptyHint = $('editor-exercises-empty');
 
   const blockCount = appState.editorBlocks.length;
-  const totalExercises = appState.editorBlocks.reduce((sum, b) => sum + b.exercises.length, 0);
+  const totalExercises = appState.editorBlocks.reduce((sum, b) => {
+    if (b.type === 'emom' && Array.isArray(b.emomSlots) && b.emomSlots.length >= 2) {
+      return sum + b.emomSlots.reduce((s, slot) => s + (slot.exercises?.length || 0), 0);
+    }
+    return sum + (b.exercises?.length || 0);
+  }, 0);
   const showBlockCount =
     blockCount > 1 || appState.editorBlocks.some((b) => b.type === 'amrap' || b.type === 'emom');
 
@@ -822,14 +866,83 @@ function renderEditorBlocks() {
   }
   emptyHint.hidden = totalExercises > 0;
 
+  const renderEditorExerciseCard = (ex, bIdx, eIdx, totalInGroup, { isAmrap, isEmom, slotIdx = null }) => {
+    const isTime = ex.mode === 'time';
+    const targetLabel = isTime ? 'Zeit (s)' : 'Wdh.';
+    const exUpDisabled = eIdx === 0 ? ' disabled' : '';
+    const exDownDisabled = eIdx === totalInGroup - 1 ? ' disabled' : '';
+    const idPrefix = slotIdx !== null ? `${bIdx}-s${slotIdx}-${eIdx}` : `${bIdx}-${eIdx}`;
+    const slotAttr = slotIdx !== null ? ` data-slot-index="${slotIdx}"` : '';
+
+    const numsHtml =
+      isAmrap || isEmom
+        ? `
+          <div class="editor-exercise-item__nums--2">
+            <div class="field">
+              <label class="field__label" for="ex-target-${idPrefix}" data-target-label>${escapeHtml(targetLabel)}</label>
+              <input id="ex-target-${idPrefix}" type="number" class="input tabular-nums" data-field="target" min="1" max="3600" value="${escapeHtml(ex.target)}" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="ex-note-${idPrefix}">Notiz (optional)</label>
+              <input id="ex-note-${idPrefix}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="${isEmom ? 'z. B. pro Minute, Rest = Pause' : 'z. B. +1 pro Runde'}">
+            </div>
+          </div>
+        `
+        : `
+          <div class="editor-exercise-item__nums">
+            <div class="field">
+              <label class="field__label" for="ex-sets-${idPrefix}">Sätze</label>
+              <input id="ex-sets-${idPrefix}" type="number" class="input tabular-nums" data-field="sets" min="1" max="20" value="${escapeHtml(ex.sets)}" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="ex-target-${idPrefix}" data-target-label>${escapeHtml(targetLabel)}</label>
+              <input id="ex-target-${idPrefix}" type="number" class="input tabular-nums" data-field="target" min="1" max="3600" value="${escapeHtml(ex.target)}" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="ex-rest-${idPrefix}">Pause (s)</label>
+              <input id="ex-rest-${idPrefix}" type="number" class="input tabular-nums" data-field="restSec" min="0" max="600" value="${escapeHtml(ex.restSec)}" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="ex-note-${idPrefix}">Notiz / Hinweis (optional)</label>
+            <input id="ex-note-${idPrefix}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="z. B. 12 kg Kurzhantel">
+          </div>
+        `;
+
+    return `
+      <div class="editor-exercise-item" data-block-index="${bIdx}"${slotAttr} data-exercise-index="${eIdx}">
+        <div class="editor-exercise-item__head">
+          <span class="editor-ex-index tabular-nums">Übung ${eIdx + 1}</span>
+          <div class="editor-exercise-item__controls">
+            <button type="button" class="icon-btn icon-btn--sm" data-action="move-up" aria-label="Übung nach oben"${exUpDisabled}>↑</button>
+            <button type="button" class="icon-btn icon-btn--sm" data-action="move-down" aria-label="Übung nach unten"${exDownDisabled}>↓</button>
+            <button type="button" class="icon-btn icon-btn--sm" data-action="remove" aria-label="Übung entfernen">✕</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="ex-name-${idPrefix}">Übungsname *</label>
+          <input id="ex-name-${idPrefix}" type="text" class="input" data-field="name" value="${escapeHtml(ex.name)}" placeholder="z. B. Kniebeugen" required>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Übungsmodus">
+          <button type="button" class="segmented__btn${!isTime ? ' is-active' : ''}" data-field="mode" data-mode="reps" aria-pressed="${!isTime}">Wiederholungen</button>
+          <button type="button" class="segmented__btn${isTime ? ' is-active' : ''}" data-field="mode" data-mode="time" aria-pressed="${isTime}">Zeit (Sek.)</button>
+        </div>
+
+        ${numsHtml}
+      </div>
+    `;
+  };
+
   listEl.innerHTML = appState.editorBlocks
     .map((block, bIdx) => {
       const isAmrap = block.type === 'amrap';
       const isEmom = block.type === 'emom';
       const isHiit = !isAmrap && !isEmom;
+      const isAlternatingEmom = isEmom && Array.isArray(block.emomSlots) && block.emomSlots.length >= 2;
       const upDisabled = bIdx === 0 ? ' disabled' : '';
       const downDisabled = bIdx === blockCount - 1 ? ' disabled' : '';
-      const exCount = block.exercises.length;
 
       const settingsHtml = isAmrap
         ? `
@@ -856,6 +969,10 @@ function renderEditorBlocks() {
               <input id="blk-restafter-${bIdx}" type="number" class="input tabular-nums" data-block-field="restAfterBlockSec" min="0" max="600" value="${escapeHtml(block.restAfterBlockSec)}" inputmode="numeric">
             </div>
           </div>
+          <div class="segmented" role="group" aria-label="EMOM-Modus">
+            <button type="button" class="segmented__btn${!isAlternatingEmom ? ' is-active' : ''}" data-block-field="emomMode" data-value="single" aria-pressed="${!isAlternatingEmom}">Jede Minute gleich</button>
+            <button type="button" class="segmented__btn${isAlternatingEmom ? ' is-active' : ''}" data-block-field="emomMode" data-value="alternating" aria-pressed="${isAlternatingEmom}">Wechselnd (A / B)</button>
+          </div>
         `
           : `
           <div class="editor-block-settings editor-block-settings--hiit">
@@ -878,74 +995,57 @@ function renderEditorBlocks() {
           </div>
         `;
 
-      const exercisesHtml = block.exercises
-        .map((ex, eIdx) => {
-          const isTime = ex.mode === 'time';
-          const targetLabel = isTime ? 'Zeit (s)' : 'Wdh.';
-          const exUpDisabled = eIdx === 0 ? ' disabled' : '';
-          const exDownDisabled = eIdx === exCount - 1 ? ' disabled' : '';
+      let exercisesAreaHtml = '';
+      if (isAlternatingEmom) {
+        const slotsHtml = block.emomSlots
+          .map((slot, sIdx) => {
+            const letter = String.fromCharCode(65 + sIdx);
+            const slotExList = slot.exercises || [];
+            const slotCardsHtml = slotExList
+              .map((ex, eIdx) =>
+                renderEditorExerciseCard(ex, bIdx, eIdx, slotExList.length, {
+                  isAmrap: false,
+                  isEmom: true,
+                  slotIdx: sIdx,
+                })
+              )
+              .join('');
 
-          const numsHtml =
-            isAmrap || isEmom
-              ? `
-              <div class="editor-exercise-item__nums--2">
-                <div class="field">
-                  <label class="field__label" for="ex-target-${bIdx}-${eIdx}" data-target-label>${escapeHtml(targetLabel)}</label>
-                  <input id="ex-target-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="target" min="1" max="3600" value="${escapeHtml(ex.target)}" inputmode="numeric">
+            return `
+              <div class="editor-emom-slot" data-slot-index="${sIdx}" data-emom-slot="${sIdx}">
+                <div class="editor-emom-slot__head">
+                  <span class="editor-emom-slot__title-wrap">
+                    <span class="emom-slot-pill" data-emom-slot="${sIdx}">${escapeHtml(letter)}</span>
+                    <span class="editor-emom-slot__title">${escapeHtml(slot.label)}</span>
+                  </span>
                 </div>
-                <div class="field">
-                  <label class="field__label" for="ex-note-${bIdx}-${eIdx}">Notiz (optional)</label>
-                  <input id="ex-note-${bIdx}-${eIdx}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="${isEmom ? 'z. B. pro Minute, Rest = Pause' : 'z. B. +1 pro Runde'}">
+                <div class="editor-emom-slot__exercises">
+                  ${slotCardsHtml}
                 </div>
-              </div>
-            `
-              : `
-              <div class="editor-exercise-item__nums">
-                <div class="field">
-                  <label class="field__label" for="ex-sets-${bIdx}-${eIdx}">Sätze</label>
-                  <input id="ex-sets-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="sets" min="1" max="20" value="${escapeHtml(ex.sets)}" inputmode="numeric">
-                </div>
-                <div class="field">
-                  <label class="field__label" for="ex-target-${bIdx}-${eIdx}" data-target-label>${escapeHtml(targetLabel)}</label>
-                  <input id="ex-target-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="target" min="1" max="3600" value="${escapeHtml(ex.target)}" inputmode="numeric">
-                </div>
-                <div class="field">
-                  <label class="field__label" for="ex-rest-${bIdx}-${eIdx}">Pause (s)</label>
-                  <input id="ex-rest-${bIdx}-${eIdx}" type="number" class="input tabular-nums" data-field="restSec" min="0" max="600" value="${escapeHtml(ex.restSec)}" inputmode="numeric">
-                </div>
-              </div>
-              <div class="field">
-                <label class="field__label" for="ex-note-${bIdx}-${eIdx}">Notiz / Hinweis (optional)</label>
-                <input id="ex-note-${bIdx}-${eIdx}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="z. B. 12 kg Kurzhantel">
+                <button type="button" class="btn btn--dashed btn--sm btn--block" data-block-action="add-slot-exercise" data-block-index="${bIdx}" data-slot-index="${sIdx}">
+                  + Übung in Minute ${escapeHtml(letter)}
+                </button>
               </div>
             `;
-
-          return `
-            <div class="editor-exercise-item" data-block-index="${bIdx}" data-exercise-index="${eIdx}">
-              <div class="editor-exercise-item__head">
-                <span class="editor-ex-index tabular-nums">Übung ${eIdx + 1}</span>
-                <div class="editor-exercise-item__controls">
-                  <button type="button" class="icon-btn icon-btn--sm" data-action="move-up" aria-label="Übung nach oben"${exUpDisabled}>↑</button>
-                  <button type="button" class="icon-btn icon-btn--sm" data-action="move-down" aria-label="Übung nach unten"${exDownDisabled}>↓</button>
-                  <button type="button" class="icon-btn icon-btn--sm" data-action="remove" aria-label="Übung entfernen">✕</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <label class="field__label" for="ex-name-${bIdx}-${eIdx}">Übungsname *</label>
-                <input id="ex-name-${bIdx}-${eIdx}" type="text" class="input" data-field="name" value="${escapeHtml(ex.name)}" placeholder="z. B. Kniebeugen" required>
-              </div>
-
-              <div class="segmented" role="group" aria-label="Übungsmodus">
-                <button type="button" class="segmented__btn${!isTime ? ' is-active' : ''}" data-field="mode" data-mode="reps" aria-pressed="${!isTime}">Wiederholungen</button>
-                <button type="button" class="segmented__btn${isTime ? ' is-active' : ''}" data-field="mode" data-mode="time" aria-pressed="${isTime}">Zeit (Sek.)</button>
-              </div>
-
-              ${numsHtml}
-            </div>
-          `;
-        })
-        .join('');
+          })
+          .join('');
+        exercisesAreaHtml = `<div class="editor-emom-slots">${slotsHtml}</div>`;
+      } else {
+        const exList = block.exercises || [];
+        const exercisesHtml = exList
+          .map((ex, eIdx) =>
+            renderEditorExerciseCard(ex, bIdx, eIdx, exList.length, { isAmrap, isEmom, slotIdx: null })
+          )
+          .join('');
+        exercisesAreaHtml = `
+          <div class="editor-block-exercises">
+            ${exercisesHtml}
+            <button type="button" class="btn btn--dashed btn--sm btn--block" data-block-action="add-exercise" data-block-index="${bIdx}">
+              + Übung in diesem Block
+            </button>
+          </div>
+        `;
+      }
 
       return `
         <article class="editor-block-card" data-block-index="${bIdx}" data-block-type="${escapeHtml(block.type)}">
@@ -971,12 +1071,7 @@ function renderEditorBlocks() {
 
           ${settingsHtml}
 
-          <div class="editor-block-exercises">
-            ${exercisesHtml}
-            <button type="button" class="btn btn--dashed btn--sm btn--block" data-block-action="add-exercise" data-block-index="${bIdx}">
-              + Übung in diesem Block
-            </button>
-          </div>
+          ${exercisesAreaHtml}
         </article>
       `;
     })
@@ -1007,11 +1102,24 @@ function handleEditorSubmit(event) {
 
   const validBlocks = appState.editorBlocks
     .map((block) => {
+      if (block.type === 'emom' && Array.isArray(block.emomSlots) && block.emomSlots.length >= 2) {
+        const cleanedSlots = block.emomSlots.map((slot) => ({
+          ...slot,
+          exercises: (slot.exercises || [])
+            .filter((ex) => String(ex.name || '').trim().length > 0)
+            .map((ex) => createExercise(ex)),
+        }));
+        return createBlock({
+          ...block,
+          emomSlots: cleanedSlots,
+        });
+      }
       const validEx = (block.exercises || [])
         .filter((ex) => String(ex.name || '').trim().length > 0)
         .map((ex) => createExercise(ex));
       return createBlock({
         ...block,
+        emomSlots: null,
         exercises: validEx,
       });
     })
@@ -1590,11 +1698,21 @@ function renderPlayerAmrapPanel(step) {
 
 function renderPlayerEmomPanel(step) {
   const minuteEl = $('player-emom-minute-label');
+  const slotBadgeEl = $('player-emom-slot-badge');
   const doneBtn = $('btn-emom-done');
   const listEl = $('player-emom-exercises-list');
 
   if (minuteEl) {
     minuteEl.textContent = `Minute ${step.emomMinute} von ${step.emomMinutesTotal}`;
+  }
+  if (slotBadgeEl) {
+    if (step.emomSlotsCount >= 2 && step.emomSlotIndex !== null) {
+      slotBadgeEl.hidden = false;
+      slotBadgeEl.dataset.emomSlot = String(step.emomSlotIndex);
+      slotBadgeEl.textContent = step.emomSlotLabel;
+    } else {
+      slotBadgeEl.hidden = true;
+    }
   }
   if (doneBtn) {
     const isDone = Boolean(step.emomDoneInMinute);
@@ -2440,6 +2558,11 @@ function bindEditorEvents() {
       const block = appState.editorBlocks[bIdx];
       if (!block || block.type === nextType) return;
       const prevType = block.type;
+      // Preserve exercises if switching away from alternating EMOM
+      if (prevType === 'emom' && Array.isArray(block.emomSlots) && block.emomSlots.length >= 2) {
+        block.exercises = block.emomSlots.flatMap((s) => s.exercises || []);
+        block.emomSlots = null;
+      }
       block.type = nextType;
       if (nextType === 'amrap' && !block.durationMin) block.durationMin = 10;
       if (nextType === 'emom' && prevType === 'hiit') block.durationMin = 2;
@@ -2448,7 +2571,36 @@ function bindEditorEvents() {
       return;
     }
 
-    // 2. Block-level actions (move-up, move-down, remove, add-exercise)
+    // 1b. EMOM mode toggle (single <-> alternating A/B)
+    const emomModeBtn = e.target.closest('[data-block-field="emomMode"]');
+    if (emomModeBtn) {
+      const card = emomModeBtn.closest('.editor-block-card');
+      if (!card) return;
+      const bIdx = Number.parseInt(card.dataset.blockIndex, 10);
+      const targetMode = emomModeBtn.dataset.value === 'alternating' ? 'alternating' : 'single';
+      syncEditorBlocksFromDom();
+      const block = appState.editorBlocks[bIdx];
+      if (!block || block.type !== 'emom') return;
+
+      const currentlyAlternating = Array.isArray(block.emomSlots) && block.emomSlots.length >= 2;
+      if (targetMode === 'alternating' && !currentlyAlternating) {
+        const slotAEx = block.exercises.length > 0 ? [...block.exercises] : [makeBlankEditorExercise('reps')];
+        const slotBEx = [makeBlankEditorExercise('reps')];
+        block.emomSlots = [
+          { id: `slot-a-${Date.now()}`, label: 'Minute A · Ungerade', exercises: slotAEx },
+          { id: `slot-b-${Date.now()}`, label: 'Minute B · Gerade', exercises: slotBEx },
+        ];
+        block.exercises = block.emomSlots.flatMap((s) => s.exercises);
+        renderEditorBlocks();
+      } else if (targetMode === 'single' && currentlyAlternating) {
+        block.exercises = block.emomSlots.flatMap((s) => s.exercises || []);
+        block.emomSlots = null;
+        renderEditorBlocks();
+      }
+      return;
+    }
+
+    // 2. Block-level actions (move-up, move-down, remove, add-exercise, add-slot-exercise)
     const blockActionBtn = e.target.closest('[data-block-action]');
     if (blockActionBtn) {
       const bIdx = Number.parseInt(blockActionBtn.dataset.blockIndex, 10);
@@ -2466,6 +2618,19 @@ function bindEditorEvents() {
       } else if (action === 'remove') {
         appState.editorBlocks.splice(bIdx, 1);
         renderEditorBlocks();
+      } else if (action === 'add-slot-exercise' && appState.editorBlocks[bIdx]) {
+        const sIdx = Number.parseInt(blockActionBtn.dataset.slotIndex, 10);
+        const block = appState.editorBlocks[bIdx];
+        const slot = block.emomSlots?.[sIdx];
+        if (!slot) return;
+        slot.exercises.push(makeBlankEditorExercise('reps'));
+        block.exercises = block.emomSlots.flatMap((s) => s.exercises);
+        renderEditorBlocks();
+
+        const inputs = document.querySelectorAll(
+          `.editor-block-card[data-block-index="${bIdx}"] .editor-emom-slot[data-slot-index="${sIdx}"] [data-field="name"]`
+        );
+        inputs[inputs.length - 1]?.focus();
       } else if (action === 'add-exercise' && appState.editorBlocks[bIdx]) {
         const block = appState.editorBlocks[bIdx];
         const defaultMode = block.type === 'hiit' && block.workSec > 0 ? 'time' : 'reps';
@@ -2485,7 +2650,7 @@ function bindEditorEvents() {
       return;
     }
 
-    // 3. Exercise-level actions inside a block
+    // 3. Exercise-level actions inside a block (or inside an EMOM slot)
     const exItem = e.target.closest('.editor-exercise-item');
     if (!exItem) return;
     const bIdx = Number.parseInt(exItem.dataset.blockIndex, 10);
@@ -2493,11 +2658,19 @@ function bindEditorEvents() {
     const block = appState.editorBlocks[bIdx];
     if (!block) return;
 
+    const hasSlot =
+      exItem.dataset.slotIndex !== undefined &&
+      Array.isArray(block.emomSlots) &&
+      block.emomSlots.length >= 2;
+    const sIdx = hasSlot ? Number.parseInt(exItem.dataset.slotIndex, 10) : -1;
+    const targetList = hasSlot ? block.emomSlots[sIdx]?.exercises : block.exercises;
+    if (!Array.isArray(targetList)) return;
+
     const modeBtn = e.target.closest('[data-field="mode"]');
     if (modeBtn) {
       syncEditorBlocksFromDom();
       const mode = modeBtn.dataset.mode === 'time' ? 'time' : 'reps';
-      const ex = block.exercises[eIdx];
+      const ex = targetList[eIdx];
       if (!ex || ex.mode === mode) return;
       ex.mode = mode;
       if (mode === 'time' && ex.target <= 20) ex.target = 45;
@@ -2512,15 +2685,18 @@ function bindEditorEvents() {
 
     const action = actionBtn.dataset.action;
     if (action === 'move-up' && eIdx > 0) {
-      const [moved] = block.exercises.splice(eIdx, 1);
-      block.exercises.splice(eIdx - 1, 0, moved);
+      const [moved] = targetList.splice(eIdx, 1);
+      targetList.splice(eIdx - 1, 0, moved);
+      if (hasSlot) block.exercises = block.emomSlots.flatMap((s) => s.exercises || []);
       renderEditorBlocks();
-    } else if (action === 'move-down' && eIdx < block.exercises.length - 1) {
-      const [moved] = block.exercises.splice(eIdx, 1);
-      block.exercises.splice(eIdx + 1, 0, moved);
+    } else if (action === 'move-down' && eIdx < targetList.length - 1) {
+      const [moved] = targetList.splice(eIdx, 1);
+      targetList.splice(eIdx + 1, 0, moved);
+      if (hasSlot) block.exercises = block.emomSlots.flatMap((s) => s.exercises || []);
       renderEditorBlocks();
     } else if (action === 'remove') {
-      block.exercises.splice(eIdx, 1);
+      targetList.splice(eIdx, 1);
+      if (hasSlot) block.exercises = block.emomSlots.flatMap((s) => s.exercises || []);
       renderEditorBlocks();
     }
   });
