@@ -310,6 +310,48 @@ test('WorkoutStore saves structured multi-block workouts, duplicates blocks and 
   assert.equal(migratedStore.getHistory().length, 1);
 });
 
+test('WorkoutStore saves and reloads EMOM blocks with default 2 Min. duration & 60s restAfterBlockSec', () => {
+  const storage = new MemoryStorage();
+  const store1 = new WorkoutStore({ storage, seedDefaults: false });
+  store1.load();
+
+  const saved = store1.saveWorkout({
+    title: 'EMOM Doppelpack',
+    category: 'hiit',
+    blocks: [
+      {
+        type: 'emom',
+        title: 'EMOM 1',
+        // Omit durationMin & restAfterBlockSec to verify EMOM defaults (2 Min., 60s)
+        exercises: [{ name: 'Burpees', mode: 'reps', sets: 1, target: 8 }],
+      },
+      {
+        type: 'emom',
+        title: 'EMOM 2',
+        durationMin: 3,
+        restAfterBlockSec: 0,
+        exercises: [{ name: 'Push-Ups', mode: 'reps', sets: 1, target: 12 }],
+      },
+    ],
+  });
+
+  assert.equal(saved.blocks.length, 2);
+  assert.equal(saved.blocks[0].type, 'emom');
+  assert.equal(saved.blocks[0].durationMin, 2);
+  assert.equal(saved.blocks[0].restAfterBlockSec, 60);
+  assert.equal(saved.blocks[1].durationMin, 3);
+  // Duration estimate: 2m + 1m block rest + 3m = 6 Min.
+  assert.equal(saved.durationMin, 6);
+
+  const store2 = new WorkoutStore({ storage, seedDefaults: false });
+  store2.load();
+  const reloaded = store2.getWorkoutById(saved.id);
+  assert.equal(reloaded.blocks.length, 2);
+  assert.equal(reloaded.blocks[0].type, 'emom');
+  assert.equal(reloaded.blocks[0].durationMin, 2);
+  assert.equal(reloaded.blocks[1].durationMin, 3);
+});
+
 test('WorkoutStore throws clear error on corrupt JSON in storage', () => {
   const storage = new MemoryStorage();
   storage.setItem(DATA_STORAGE_KEY, '{corrupt json!!!');

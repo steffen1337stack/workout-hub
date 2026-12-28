@@ -94,11 +94,12 @@ export class AudioFeedback {
   }
 
   /**
-   * Markanter Trillerpfeifen-Pfiff (Referee Pea Whistle) für den Start der ersten Übung.
-   * Synthetisiert per Web Audio API: hoher Pfeif-Grundton (~2960 Hz) + 36-Hz-Erbsen-Triller
-   * (FM + AM Modulation) + metallischer Oberton + Bandpass-Luftstrom.
+   * Trillerpfeifen-Pfiff Variante #3 („Tabata Kurz-Pfiff“) für den Start.
+   * Synthetisiert per Web Audio API: knackiger 0.36s Pfiff (2850 → 3180 → 3160 → 3020 Hz)
+   * + schneller 42-Hz-Erbsen-Triller (40 → 44 → 40 Hz, FM 140 Hz / AM 0.24)
+   * + 2. Oberton (0.12) + Bandpass-Luftstrom (3300 Hz, Q=4.2, Gain 0.20).
    */
-  playWhistle({ durationSec = 0.62, delaySec = 0 } = {}) {
+  playWhistle({ durationSec = 0.36, delaySec = 0 } = {}) {
     if (!this.enabled) return;
     const ctx = this._getContext();
     if (!ctx) return;
@@ -106,12 +107,14 @@ export class AudioFeedback {
     try {
       const t0 = ctx.currentTime + delaySec;
       const tEnd = t0 + durationSec;
+      const tAttack = t0 + 0.03;
+      const tReleaseStart = Math.max(tAttack + 0.02, tEnd - 0.065);
 
-      // Master envelope
+      // Master envelope (Peak 0.36)
       const masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(0.0001, t0);
-      masterGain.gain.exponentialRampToValueAtTime(0.32, t0 + 0.024);
-      masterGain.gain.setValueAtTime(0.3, tEnd - 0.09);
+      masterGain.gain.exponentialRampToValueAtTime(0.36, t0 + 0.02);
+      masterGain.gain.setValueAtTime(0.34, tReleaseStart);
       masterGain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
       masterGain.connect(ctx.destination);
 
@@ -120,15 +123,15 @@ export class AudioFeedback {
       trillGain.gain.setValueAtTime(0.76, t0);
       trillGain.connect(masterGain);
 
-      // 36 Hz Pea-Trill LFO (modulates both pitch & amplitude)
+      // Fast 42 Hz Pea-Trill LFO (40 -> 44 -> 40 Hz)
       const trillLfo = ctx.createOscillator();
       trillLfo.type = 'sine';
-      trillLfo.frequency.setValueAtTime(34, t0);
-      trillLfo.frequency.linearRampToValueAtTime(38, t0 + 0.18);
-      trillLfo.frequency.linearRampToValueAtTime(33, tEnd);
+      trillLfo.frequency.setValueAtTime(40, t0);
+      trillLfo.frequency.linearRampToValueAtTime(44, t0 + durationSec * 0.45);
+      trillLfo.frequency.linearRampToValueAtTime(40, tEnd);
 
       const fmDepth = ctx.createGain();
-      fmDepth.gain.setValueAtTime(155, t0);
+      fmDepth.gain.setValueAtTime(140, t0);
       trillLfo.connect(fmDepth);
 
       const amDepth = ctx.createGain();
@@ -136,13 +139,13 @@ export class AudioFeedback {
       trillLfo.connect(amDepth);
       amDepth.connect(trillGain.gain);
 
-      // Main whistle carrier (~2680 Hz -> 2980 Hz attack glide -> slight release drop)
+      // Main whistle carrier (2850 -> 3180 Hz Attack 0.03s -> 3160 Hz -> 3020 Hz Release)
       const carrier = ctx.createOscillator();
       carrier.type = 'sine';
-      carrier.frequency.setValueAtTime(2680, t0);
-      carrier.frequency.exponentialRampToValueAtTime(2980, t0 + 0.032);
-      carrier.frequency.setValueAtTime(2960, tEnd - 0.11);
-      carrier.frequency.exponentialRampToValueAtTime(2800, tEnd);
+      carrier.frequency.setValueAtTime(2850, t0);
+      carrier.frequency.exponentialRampToValueAtTime(3180, tAttack);
+      carrier.frequency.setValueAtTime(3160, tReleaseStart);
+      carrier.frequency.exponentialRampToValueAtTime(3020, tEnd);
       fmDepth.connect(carrier.frequency);
 
       const carrierGain = ctx.createGain();
@@ -150,30 +153,30 @@ export class AudioFeedback {
       carrier.connect(carrierGain);
       carrierGain.connect(trillGain);
 
-      // Subtle bright metallic overtone (2nd harmonic)
+      // 2nd harmonic (2x carrier frequency, Gain 0.12)
       const harmonic = ctx.createOscillator();
       harmonic.type = 'sine';
-      harmonic.frequency.setValueAtTime(5360, t0);
-      harmonic.frequency.exponentialRampToValueAtTime(5940, t0 + 0.032);
-      harmonic.frequency.setValueAtTime(5900, tEnd - 0.11);
-      harmonic.frequency.exponentialRampToValueAtTime(5600, tEnd);
+      harmonic.frequency.setValueAtTime(5700, t0);
+      harmonic.frequency.exponentialRampToValueAtTime(6360, tAttack);
+      harmonic.frequency.setValueAtTime(6320, tReleaseStart);
+      harmonic.frequency.exponentialRampToValueAtTime(6040, tEnd);
 
       const harmonicGain = ctx.createGain();
-      harmonicGain.gain.setValueAtTime(0.11, t0);
+      harmonicGain.gain.setValueAtTime(0.12, t0);
       harmonic.connect(harmonicGain);
       harmonicGain.connect(trillGain);
 
-      // Breathy air-stream noise through narrow bandpass filter
+      // Breathy air-stream noise through narrow bandpass filter (3300 Hz, Q=4.2, Gain 0.20)
       const noiseSrc = ctx.createBufferSource();
       noiseSrc.buffer = this._getNoiseBuffer(ctx);
 
       const noiseFilter = ctx.createBiquadFilter();
       noiseFilter.type = 'bandpass';
-      noiseFilter.frequency.setValueAtTime(3050, t0);
+      noiseFilter.frequency.setValueAtTime(3300, t0);
       noiseFilter.Q.setValueAtTime(4.2, t0);
 
       const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(0.22, t0);
+      noiseGain.gain.setValueAtTime(0.2, t0);
 
       noiseSrc.connect(noiseFilter);
       noiseFilter.connect(noiseGain);
@@ -190,7 +193,7 @@ export class AudioFeedback {
       harmonic.stop(stopAt);
       noiseSrc.stop(stopAt);
 
-      this.vibrate([120, 40, 220]);
+      this.vibrate([90, 30, 140]);
     } catch {
       // Fallback to energetic GO tone if advanced audio nodes fail
       this.playGo();

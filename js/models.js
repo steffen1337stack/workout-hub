@@ -97,12 +97,15 @@ export function normalizeEffort(value) {
 
 export function normalizeBlockType(value) {
   const raw = String(value || '').trim().toLowerCase();
-  return raw === 'amrap' ? 'amrap' : 'hiit';
+  if (raw === 'amrap') return 'amrap';
+  if (raw === 'emom') return 'emom';
+  return 'hiit';
 }
 
 export function createBlock(input = {}) {
   const type = normalizeBlockType(input.type);
-  const defaultTitle = type === 'amrap' ? 'AMRAP-Block' : 'HIIT-Block';
+  const defaultTitle = type === 'amrap' ? 'AMRAP-Block' : type === 'emom' ? 'EMOM' : 'HIIT-Block';
+  const defaultDurationMin = type === 'emom' ? 2 : 10;
   const exercises = Array.isArray(input.exercises)
     ? input.exercises.filter(Boolean).map((ex) => createExercise(ex))
     : [];
@@ -111,7 +114,7 @@ export function createBlock(input = {}) {
     id: input.id ? String(input.id) : generateId('blk'),
     type,
     title: String(input.title || '').trim() || defaultTitle,
-    durationMin: Math.round(clamp(input.durationMin ?? 10, 1, 120)),
+    durationMin: Math.round(clamp(input.durationMin ?? defaultDurationMin, 1, 120)),
     workSec: Math.round(clamp(input.workSec ?? 0, 0, 600)),
     restSec: Math.round(clamp(input.restSec ?? 15, 0, 600)),
     rounds: Math.round(clamp(input.rounds ?? 1, 1, 20)),
@@ -121,7 +124,7 @@ export function createBlock(input = {}) {
 }
 
 /**
- * Return true if the workout explicitly defines multi-block or AMRAP/circuit structure.
+ * Return true if the workout explicitly defines multi-block or AMRAP/EMOM/circuit structure.
  */
 export function hasStructuredBlocks(workout) {
   if (!workout || !Array.isArray(workout.blocks) || workout.blocks.length === 0) {
@@ -132,6 +135,7 @@ export function hasStructuredBlocks(workout) {
   return Boolean(
     only &&
       (only.type === 'amrap' ||
+        only.type === 'emom' ||
         (Number(only.rounds) || 1) > 1 ||
         (Number(only.workSec) || 0) > 0)
   );
@@ -206,8 +210,8 @@ export function estimateWorkoutDuration(exercises = [], blocks = null) {
       if (!block) continue;
       const type = normalizeBlockType(block.type);
 
-      if (type === 'amrap') {
-        const mins = Math.max(1, Number(block.durationMin) || 10);
+      if (type === 'amrap' || type === 'emom') {
+        const mins = Math.max(1, Number(block.durationMin) || (type === 'emom' ? 2 : 10));
         totalSeconds += mins * 60;
       } else {
         const blockEx = Array.isArray(block.exercises) ? block.exercises : [];

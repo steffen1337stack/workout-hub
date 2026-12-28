@@ -106,6 +106,13 @@ export function resolveStepDurations(step, rawTiming = DEFAULT_PLAYER_TIMING) {
     };
   }
 
+  if (step.kind === 'emom') {
+    return {
+      workSec: 60,
+      restSec: 0,
+    };
+  }
+
   if (timing.preset !== 'exercise') {
     return {
       workSec: timing.workSec,
@@ -134,6 +141,9 @@ export function formatTimingSummary(rawTiming = DEFAULT_PLAYER_TIMING) {
 function buildBlockMetaLabel(block, timing) {
   if (block.type === 'amrap') {
     return `${block.durationMin} Min. AMRAP`;
+  }
+  if (block.type === 'emom') {
+    return `${block.durationMin} Min. · je 60s`;
   }
   const roundsPart = block.rounds > 1 ? ` · ${block.rounds} Runden` : '';
   if (timing.preset !== 'exercise') {
@@ -195,6 +205,10 @@ export class TabataFlowEngine {
           restAfterBlockSec: block.restAfterBlockSec,
           amrapExercises: blockExercises,
           amrapRounds: 0,
+          emomMinute: 0,
+          emomMinutesTotal: 0,
+          emomExercises: [],
+          emomDoneInMinute: false,
           exercise: placeholderEx,
           exerciseIndexInBlock: 0,
           exercisesInBlock: blockExercises.length,
@@ -205,6 +219,46 @@ export class TabataFlowEngine {
           roundsTotal: 1,
         });
         stepIndex += 1;
+        continue;
+      }
+
+      if (block.type === 'emom') {
+        const totalMins = Math.max(1, Math.round(Number(block.durationMin) || 2));
+        const placeholderEx = blockExercises[0] || {
+          id: block.id,
+          name: block.title,
+          mode: 'time',
+          sets: 1,
+          target: 60,
+          restSec: 0,
+          note: '',
+        };
+        for (let m = 1; m <= totalMins; m += 1) {
+          steps.push({
+            stepIndex,
+            kind: 'emom',
+            blockIndex,
+            blockType: 'emom',
+            blockTitle: block.title,
+            durationMin: totalMins,
+            restAfterBlockSec: block.restAfterBlockSec,
+            amrapExercises: [],
+            amrapRounds: 0,
+            emomMinute: m,
+            emomMinutesTotal: totalMins,
+            emomExercises: blockExercises,
+            emomDoneInMinute: false,
+            exercise: placeholderEx,
+            exerciseIndexInBlock: m - 1,
+            exercisesInBlock: totalMins,
+            setsCount: 1,
+            blockWorkSec: 60,
+            blockRestSec: 0,
+            roundNumber: m,
+            roundsTotal: totalMins,
+          });
+          stepIndex += 1;
+        }
         continue;
       }
 
@@ -314,6 +368,7 @@ export class TabataFlowEngine {
     this._hasStartedFirstWork = false;
     for (const step of this.steps) {
       step.amrapRounds = 0;
+      step.emomDoneInMinute = false;
     }
     this.completedSets = this.steps.map((step) =>
       Array.from({ length: Math.max(1, step.setsCount) }, () => false)
@@ -326,7 +381,7 @@ export class TabataFlowEngine {
     }
 
     const firstStep = this.steps[0];
-    if (!this.timing.autoFlow && firstStep.kind !== 'amrap') {
+    if (!this.timing.autoFlow && firstStep.kind !== 'amrap' && firstStep.kind !== 'emom') {
       this.phase = 'work';
       this._hasStartedFirstWork = true;
       const ex = firstStep.exercise;
@@ -374,7 +429,11 @@ export class TabataFlowEngine {
       this._hasStartedFirstWork = true;
     }
 
-    if (step.kind === 'amrap' || this.timing.autoFlow) {
+    if (step.kind === 'emom') {
+      step.emomDoneInMinute = false;
+    }
+
+    if (step.kind === 'amrap' || step.kind === 'emom' || this.timing.autoFlow) {
       const { workSec } = resolveStepDurations(step, this.timing);
       this.phaseDurationSec = workSec;
       return {
@@ -437,6 +496,17 @@ export class TabataFlowEngine {
         durationMin: s.durationMin,
         rounds: s.amrapRounds,
       }));
+  }
+
+  /**
+   * Toggle "done in current EMOM minute" -> switches visual state into Rest-Time
+   * without stopping or resetting the running 60-second countdown.
+   */
+  toggleEmomMinuteDone() {
+    const step = this.getCurrentStep();
+    if (!step || step.kind !== 'emom') return false;
+    step.emomDoneInMinute = !step.emomDoneInMinute;
+    return step.emomDoneInMinute;
   }
 
   /**
@@ -510,7 +580,7 @@ export class TabataFlowEngine {
       }
 
       // restSec === 0 -> jump directly to next work phase
-      if (this.timing.autoFlow || currentStep?.kind === 'amrap') {
+      if (this.timing.autoFlow || currentStep?.kind === 'amrap' || currentStep?.kind === 'emom') {
         return this._enterWork(next.exIndex, next.setIndex);
       }
 
@@ -571,7 +641,7 @@ export class TabataFlowEngine {
    */
   handleSetTap(clickedSetIdx) {
     const currentStep = this.getCurrentStep();
-    if (!currentStep || currentStep.kind === 'amrap') {
+    if (!currentStep || currentStep.kind === 'amrap' || currentStep.kind === 'emom') {
       return { phase: this.phase, durationSec: 0, event: 'noop', completed: false };
     }
 
@@ -696,8 +766,8 @@ export class TabataFlowEngine {
       return { timing: { ...this.timing }, restartPhase: false, durationSec: 0 };
     }
 
-    // AMRAP work duration does not get overridden by HIIT presets
-    if (currentStep.kind === 'amrap' && eff === 'work') {
+    // AMRAP and EMOM work durations do not get overridden by HIIT presets
+    if ((currentStep.kind === 'amrap' || currentStep.kind === 'emom') && eff === 'work') {
       return { timing: { ...this.timing }, restartPhase: false, durationSec: this.phaseDurationSec };
     }
 
@@ -723,7 +793,7 @@ export class TabataFlowEngine {
       this.nextExIndex = null;
       this.nextSetIndex = null;
       this.phase = 'work';
-      if (currentStep.kind === 'amrap') {
+      if (currentStep.kind === 'amrap' || currentStep.kind === 'emom') {
         this.phaseDurationSec = resolveStepDurations(currentStep, this.timing).workSec;
       } else {
         const ex = currentStep.exercise;
@@ -781,6 +851,14 @@ export class TabataFlowEngine {
           isFinish: false,
         };
       }
+      if (currentStep.kind === 'emom') {
+        return {
+          label: 'Gleich startet',
+          name: currentStep.blockTitle,
+          target: `${currentStep.emomMinutesTotal} Min. EMOM · je 60s`,
+          isFinish: false,
+        };
+      }
       const dur = resolveStepDurations(currentStep, this.timing);
       const ex = currentStep.exercise;
       return {
@@ -805,7 +883,12 @@ export class TabataFlowEngine {
       return {
         label: 'Als Nächstes',
         name: 'Workout abschließen',
-        target: currentStep.kind === 'amrap' ? 'Letzter Block' : 'Letzter Satz',
+        target:
+          currentStep.kind === 'amrap'
+            ? 'Letzter Block'
+            : currentStep.kind === 'emom'
+              ? 'Letzte Minute'
+              : 'Letzter Satz',
         isFinish: true,
       };
     }
@@ -819,6 +902,26 @@ export class TabataFlowEngine {
         label: isBlockChange ? `Nächster Block (${nextStep.blockIndex + 1}/${this.blocks.length})` : 'Als Nächstes',
         name: nextStep.blockTitle,
         target: `${nextStep.durationMin} Min. AMRAP`,
+        isFinish: false,
+      };
+    }
+
+    if (nextStep.kind === 'emom') {
+      if (!isBlockChange) {
+        return {
+          label: 'Als Nächstes',
+          name: `Minute ${nextStep.emomMinute} von ${nextStep.emomMinutesTotal} (EMOM)`,
+          target: '60 Sek.',
+          isFinish: false,
+        };
+      }
+      const titleDisplay = nextStep.blockTitle.toLowerCase().startsWith('block ')
+        ? nextStep.blockTitle
+        : `Block ${nextStep.blockIndex + 1}: ${nextStep.blockTitle}`;
+      return {
+        label: `Nächster Block (${nextStep.blockIndex + 1}/${this.blocks.length})`,
+        name: titleDisplay,
+        target: `${nextStep.emomMinutesTotal} Min. EMOM · je 60s`,
         isFinish: false,
       };
     }
@@ -865,13 +968,23 @@ export class TabataFlowEngine {
     const currentStep = this.getCurrentStep();
     const currentBlockIdx = currentStep ? currentStep.blockIndex : -1;
     const items = [];
+    const seenEmomBlocks = new Set();
     let prevBlockIdx = currentBlockIdx;
 
     for (let idx = startIdx; idx < this.steps.length; idx += 1) {
       const step = this.steps[idx];
       const block = this.blocks[step.blockIndex];
+
+      // Skip remaining minutes of the currently running EMOM block and collapse upcoming EMOM blocks to 1 item
+      if (step.kind === 'emom') {
+        if (step.blockIndex === currentBlockIdx) continue;
+        if (seenEmomBlocks.has(step.blockIndex)) continue;
+        seenEmomBlocks.add(step.blockIndex);
+      }
+
       const isBlockStart = this.isMultiBlock && step.blockIndex !== prevBlockIdx;
       prevBlockIdx = step.blockIndex;
+      const isNext = items.length === 0;
 
       if (step.kind === 'amrap') {
         const previewNames = step.amrapExercises.map((e) => e.name).slice(0, 3).join(' · ');
@@ -886,12 +999,32 @@ export class TabataFlowEngine {
           blockTitle: step.blockTitle,
           blockMeta: buildBlockMetaLabel(block, this.timing),
           isBlockStart,
-          isNext: idx === startIdx,
+          isNext,
           kind: 'amrap',
           displayNum: step.blockIndex + 1,
           name: step.blockTitle,
           note,
           meta: `${step.durationMin} Min. AMRAP`,
+        });
+      } else if (step.kind === 'emom') {
+        const previewNames = step.emomExercises.map((e) => e.name).slice(0, 3).join(' · ');
+        const note =
+          step.emomExercises.length > 0
+            ? `${step.emomExercises.length} Übungen: ${previewNames}${step.emomExercises.length > 3 ? ' …' : ''}`
+            : '';
+        items.push({
+          stepIndex: idx,
+          blockIndex: step.blockIndex,
+          blockType: 'emom',
+          blockTitle: step.blockTitle,
+          blockMeta: buildBlockMetaLabel(block, this.timing),
+          isBlockStart,
+          isNext,
+          kind: 'emom',
+          displayNum: step.blockIndex + 1,
+          name: step.blockTitle,
+          note,
+          meta: `${step.emomMinutesTotal} Min. · je 60s`,
         });
       } else {
         const ex = step.exercise;
@@ -916,7 +1049,7 @@ export class TabataFlowEngine {
           blockTitle: step.blockTitle,
           blockMeta: buildBlockMetaLabel(block, this.timing),
           isBlockStart,
-          isNext: idx === startIdx,
+          isNext,
           kind: 'hiit',
           displayNum: this.isMultiBlock ? step.exerciseIndexInBlock + 1 : idx + 1,
           name: ex.name,

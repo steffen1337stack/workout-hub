@@ -563,14 +563,14 @@ function openWorkoutDetail(workoutId) {
   const listEl = $('detail-exercises-list');
 
   const renderDetailExerciseRow = (ex, idx, block = null) => {
-    const isAmrap = block && block.type === 'amrap';
+    const isAmrapOrEmom = block && (block.type === 'amrap' || block.type === 'emom');
     const isHiitFixed = block && block.type === 'hiit' && block.workSec > 0;
-    const prescText = isAmrap
+    const prescText = isAmrapOrEmom
       ? formatExerciseTargetUnit(ex)
       : isHiitFixed
         ? `${block.workSec} Sek.`
         : formatExercisePrescription(ex);
-    const restBadge = isAmrap
+    const restBadge = isAmrapOrEmom
       ? ''
       : isHiitFixed
         ? block.restSec > 0
@@ -606,11 +606,14 @@ function openWorkoutDetail(workoutId) {
     blocksListEl.innerHTML = blocks
       .map((block, bIdx) => {
         const isAmrap = block.type === 'amrap';
-        const badgeCls = isAmrap ? 'badge--amrap' : 'badge--hiit';
-        const badgeLabel = isAmrap ? 'AMRAP' : 'HIIT';
+        const isEmom = block.type === 'emom';
+        const badgeCls = isAmrap ? 'badge--amrap' : isEmom ? 'badge--emom' : 'badge--hiit';
+        const badgeLabel = isAmrap ? 'AMRAP' : isEmom ? 'EMOM' : 'HIIT';
         const metaSpans = [];
         if (isAmrap) {
           metaSpans.push(`<span>${escapeHtml(block.durationMin)} Min. AMRAP</span>`);
+        } else if (isEmom) {
+          metaSpans.push(`<span>${escapeHtml(block.durationMin)} Min. EMOM · je 60s</span>`);
         } else {
           if (block.workSec > 0) {
             metaSpans.push(
@@ -808,7 +811,7 @@ function renderEditorBlocks() {
   const blockCount = appState.editorBlocks.length;
   const totalExercises = appState.editorBlocks.reduce((sum, b) => sum + b.exercises.length, 0);
   const showBlockCount =
-    blockCount > 1 || appState.editorBlocks.some((b) => b.type === 'amrap');
+    blockCount > 1 || appState.editorBlocks.some((b) => b.type === 'amrap' || b.type === 'emom');
 
   if (showBlockCount) {
     const bWord = blockCount === 1 ? 'Block' : 'Blöcke';
@@ -822,6 +825,8 @@ function renderEditorBlocks() {
   listEl.innerHTML = appState.editorBlocks
     .map((block, bIdx) => {
       const isAmrap = block.type === 'amrap';
+      const isEmom = block.type === 'emom';
+      const isHiit = !isAmrap && !isEmom;
       const upDisabled = bIdx === 0 ? ' disabled' : '';
       const downDisabled = bIdx === blockCount - 1 ? ' disabled' : '';
       const exCount = block.exercises.length;
@@ -839,7 +844,20 @@ function renderEditorBlocks() {
             </div>
           </div>
         `
-        : `
+        : isEmom
+          ? `
+          <div class="editor-block-settings editor-block-settings--emom">
+            <div class="field">
+              <label class="field__label" for="blk-dur-${bIdx}">EMOM-Minuten</label>
+              <input id="blk-dur-${bIdx}" type="number" class="input tabular-nums" data-block-field="durationMin" min="1" max="120" value="${escapeHtml(block.durationMin)}" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label class="field__label" for="blk-restafter-${bIdx}">Pause nach Block (s)</label>
+              <input id="blk-restafter-${bIdx}" type="number" class="input tabular-nums" data-block-field="restAfterBlockSec" min="0" max="600" value="${escapeHtml(block.restAfterBlockSec)}" inputmode="numeric">
+            </div>
+          </div>
+        `
+          : `
           <div class="editor-block-settings editor-block-settings--hiit">
             <div class="field">
               <label class="field__label" for="blk-work-${bIdx}">Arbeit (s)</label>
@@ -867,8 +885,9 @@ function renderEditorBlocks() {
           const exUpDisabled = eIdx === 0 ? ' disabled' : '';
           const exDownDisabled = eIdx === exCount - 1 ? ' disabled' : '';
 
-          const numsHtml = isAmrap
-            ? `
+          const numsHtml =
+            isAmrap || isEmom
+              ? `
               <div class="editor-exercise-item__nums--2">
                 <div class="field">
                   <label class="field__label" for="ex-target-${bIdx}-${eIdx}" data-target-label>${escapeHtml(targetLabel)}</label>
@@ -876,11 +895,11 @@ function renderEditorBlocks() {
                 </div>
                 <div class="field">
                   <label class="field__label" for="ex-note-${bIdx}-${eIdx}">Notiz (optional)</label>
-                  <input id="ex-note-${bIdx}-${eIdx}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="z. B. +1 pro Runde">
+                  <input id="ex-note-${bIdx}-${eIdx}" type="text" class="input" data-field="note" value="${escapeHtml(ex.note || '')}" placeholder="${isEmom ? 'z. B. pro Minute, Rest = Pause' : 'z. B. +1 pro Runde'}">
                 </div>
               </div>
             `
-            : `
+              : `
               <div class="editor-exercise-item__nums">
                 <div class="field">
                   <label class="field__label" for="ex-sets-${bIdx}-${eIdx}">Sätze</label>
@@ -941,12 +960,13 @@ function renderEditorBlocks() {
 
           <div class="segmented" role="group" aria-label="Block-Typ">
             <button type="button" class="segmented__btn${isAmrap ? ' is-active' : ''}" data-block-field="type" data-value="amrap" aria-pressed="${isAmrap}">AMRAP</button>
-            <button type="button" class="segmented__btn${!isAmrap ? ' is-active' : ''}" data-block-field="type" data-value="hiit" aria-pressed="${!isAmrap}">HIIT / Intervall</button>
+            <button type="button" class="segmented__btn${isEmom ? ' is-active' : ''}" data-block-field="type" data-value="emom" aria-pressed="${isEmom}">EMOM</button>
+            <button type="button" class="segmented__btn${isHiit ? ' is-active' : ''}" data-block-field="type" data-value="hiit" aria-pressed="${isHiit}">HIIT</button>
           </div>
 
           <div class="field">
             <label class="field__label" for="blk-title-${bIdx}">Block-Titel</label>
-            <input id="blk-title-${bIdx}" type="text" class="input" data-block-field="title" value="${escapeHtml(block.title)}" placeholder="z. B. Warmup AMRAP oder 90s Intervall">
+            <input id="blk-title-${bIdx}" type="text" class="input" data-block-field="title" value="${escapeHtml(block.title)}" placeholder="z. B. Warmup AMRAP, 2 Min. EMOM oder 90s Intervall">
           </div>
 
           ${settingsHtml}
@@ -1011,7 +1031,7 @@ function handleEditorSubmit(event) {
   const durationVal = Number.parseInt($('editor-duration').value, 10);
   const saveStructured =
     validBlocks.length > 1 ||
-    validBlocks.some((b) => b.type === 'amrap' || b.workSec > 0 || b.rounds > 1);
+    validBlocks.some((b) => b.type === 'amrap' || b.type === 'emom' || b.workSec > 0 || b.rounds > 1);
 
   try {
     const saved = store.saveWorkout({
@@ -1168,7 +1188,8 @@ function handlePhaseTimerComplete() {
   if (!playerState.active || !engine) return;
 
   // In manual mode, completing a time-based HIIT exercise countdown checks off the next set
-  if (!engine.timing.autoFlow && engine.phase === 'work' && engine.getCurrentBlockType() !== 'amrap') {
+  const blockType = engine.getCurrentBlockType();
+  if (!engine.timing.autoFlow && engine.phase === 'work' && blockType !== 'amrap' && blockType !== 'emom') {
     const flags = engine.completedSets[engine.exIndex] || [];
     const nextUnchecked = flags.findIndex((done) => !done);
     if (nextUnchecked >= 0) {
@@ -1227,14 +1248,14 @@ function applyPlayerTransition(transition, { skipAudio = false } = {}) {
 
   // Start or reset countdown timer based on mode & phase
   const currentStep = engine.getCurrentStep();
-  const isAmrapActive = currentStep && currentStep.kind === 'amrap';
+  const isTimedBlockActive = currentStep && (currentStep.kind === 'amrap' || currentStep.kind === 'emom');
   if (engine.phase === 'paused') {
     if (transition.event === 'jump-paused') {
       phaseTimer.reset(transition.durationSec || 0);
     } else {
       phaseTimer.pause();
     }
-  } else if ((engine.timing.autoFlow || isAmrapActive) && transition.durationSec > 0) {
+  } else if ((engine.timing.autoFlow || isTimedBlockActive) && transition.durationSec > 0) {
     phaseTimer.start(transition.durationSec);
   } else if (!engine.timing.autoFlow && engine.phase === 'rest' && transition.durationSec > 0) {
     phaseTimer.start(transition.durationSec);
@@ -1256,6 +1277,11 @@ function renderPlayerProgressUi() {
     $('player-progress-text').textContent = `Block ${step.blockIndex + 1} von ${engine.blocks.length}`;
     const rLabel = step.amrapRounds === 1 ? '1 Runde' : `${step.amrapRounds} Runden`;
     $('player-sets-progress').textContent = rLabel;
+  } else if (step && step.kind === 'emom') {
+    $('player-progress-text').textContent = engine.isMultiBlock
+      ? `Block ${step.blockIndex + 1} von ${engine.blocks.length}`
+      : step.blockTitle;
+    $('player-sets-progress').textContent = `Min. ${step.emomMinute} / ${step.emomMinutesTotal}`;
   } else if (engine.isMultiBlock && step) {
     $('player-progress-text').textContent =
       `Block ${step.blockIndex + 1}/${engine.blocks.length} · Schritt ${engine.exIndex + 1} von ${exercisesTotal}`;
@@ -1284,22 +1310,26 @@ function renderPlayerState() {
   const isPaused = engine.phase === 'paused';
   const autoFlow = engine.timing.autoFlow;
   const isAmrap = step.kind === 'amrap';
+  const isEmom = step.kind === 'emom';
+  const isEmomRestTime = isEmom && engine.phase === 'work' && step.emomDoneInMinute;
   const durations = resolveStepDurations(step, engine.timing);
   const upNext = engine.getUpNextInfo();
 
-  viewEl.dataset.phase = displayPhase;
+  viewEl.dataset.phase = isEmomRestTime ? 'rest' : displayPhase;
   viewEl.dataset.blockType = step.blockType;
   viewEl.dataset.autoflow = String(autoFlow);
 
   // Phase Badge
-  let phaseBadgeText = isAmrap ? 'AMRAP · LOS!' : 'LOS! · ÜBUNG';
+  let phaseBadgeText = isAmrap ? 'AMRAP · LOS!' : isEmom ? 'EMOM · LOS!' : 'LOS! · ÜBUNG';
   if (isPaused) {
     phaseBadgeText = 'PAUSIERT';
   } else if (effPhase === 'prep') {
     phaseBadgeText = 'MACH DICH BEREIT';
   } else if (effPhase === 'rest') {
     phaseBadgeText = 'PAUSE';
-  } else if (!autoFlow && !isAmrap) {
+  } else if (isEmomRestTime) {
+    phaseBadgeText = 'EMOM · REST-TIME';
+  } else if (!autoFlow && !isAmrap && !isEmom) {
     phaseBadgeText = 'MANUELL · ÜBUNG';
   }
   $('player-phase-badge').textContent = phaseBadgeText;
@@ -1309,10 +1339,10 @@ function renderPlayerState() {
   if (blockBadgeEl) {
     if (engine.isMultiBlock) {
       blockBadgeEl.hidden = false;
-      blockBadgeEl.className = `badge ${isAmrap ? 'badge--amrap' : 'badge--hiit'} tabular-nums`;
-      blockBadgeEl.textContent = `Block ${step.blockIndex + 1}/${engine.blocks.length} · ${
-        isAmrap ? 'AMRAP' : 'HIIT'
-      }`;
+      const badgeCls = isAmrap ? 'badge--amrap' : isEmom ? 'badge--emom' : 'badge--hiit';
+      const badgeText = isAmrap ? 'AMRAP' : isEmom ? 'EMOM' : 'HIIT';
+      blockBadgeEl.className = `badge ${badgeCls} tabular-nums`;
+      blockBadgeEl.textContent = `Block ${step.blockIndex + 1}/${engine.blocks.length} · ${badgeText}`;
     } else {
       blockBadgeEl.hidden = true;
     }
@@ -1329,6 +1359,8 @@ function renderPlayerState() {
   } else if (isAmrap) {
     const exCount = step.amrapExercises.length;
     $('player-ex-badge').textContent = exCount === 1 ? '1 Übung' : `${exCount} Übungen`;
+  } else if (isEmom) {
+    $('player-ex-badge').textContent = `Min. ${step.emomMinute} / ${step.emomMinutesTotal}`;
   } else if (engine.isMultiBlock) {
     const roundSuffix = step.roundsTotal > 1 ? ` · R${step.roundNumber}/${step.roundsTotal}` : '';
     $('player-ex-badge').textContent =
@@ -1354,6 +1386,12 @@ function renderPlayerState() {
       `${step.durationMin} Min. — so viele Runden wie möglich`;
     noteEl.textContent = '';
     noteEl.hidden = true;
+  } else if (isEmom) {
+    $('player-ex-name').textContent = step.blockTitle;
+    $('player-ex-target').textContent =
+      `${step.emomMinutesTotal} Min. EMOM · jede Minute 60s`;
+    noteEl.textContent = '';
+    noteEl.hidden = true;
   } else {
     $('player-ex-name').textContent = ex.name;
     const isTimedWork = ex.mode === 'time' || step.blockWorkSec > 0 || engine.timing.preset !== 'exercise';
@@ -1377,11 +1415,14 @@ function renderPlayerState() {
   const intervalBox = $('player-interval-box');
   const restActions = $('player-rest-actions');
   const manualActions = $('player-manual-interval-actions');
-  const showIntervalBox = autoFlow || isAmrap || effPhase === 'rest' || ex.mode === 'time' || step.blockWorkSec > 0;
+  const showIntervalBox =
+    autoFlow || isAmrap || isEmom || effPhase === 'rest' || ex.mode === 'time' || step.blockWorkSec > 0;
 
   intervalBox.hidden = !showIntervalBox;
+  // Keep #player-rest-actions hidden during EMOM Rest-Time (60s minute continues normally!)
   restActions.hidden = effPhase !== 'rest';
-  manualActions.hidden = autoFlow || isAmrap || effPhase === 'rest' || (ex.mode !== 'time' && step.blockWorkSec === 0);
+  manualActions.hidden =
+    autoFlow || isAmrap || isEmom || effPhase === 'rest' || (ex.mode !== 'time' && step.blockWorkSec === 0);
 
   if (showIntervalBox) {
     const shownSec = phaseTimer.isActive()
@@ -1395,12 +1436,19 @@ function renderPlayerState() {
     if (isPaused) {
       subtitle = 'Timer pausiert — tippe auf „Weiter“ zum Fortsetzen';
     } else if (effPhase === 'prep') {
-      subtitle = `Gleich startet: ${isAmrap ? step.blockTitle : ex.name}`;
+      subtitle = `Gleich startet: ${isAmrap || isEmom ? step.blockTitle : ex.name}`;
     } else if (effPhase === 'rest') {
       subtitle = `Als Nächstes: ${upNext.name}`;
     } else if (isAmrap) {
       const rText = step.amrapRounds === 1 ? '1 Runde' : `${step.amrapRounds} Runden`;
       subtitle = `AMRAP läuft · ${rText} geschafft`;
+    } else if (isEmomRestTime) {
+      subtitle =
+        step.emomMinute < step.emomMinutesTotal
+          ? `Geschafft! Restzeit bis Minute ${step.emomMinute + 1}`
+          : 'Geschafft! Restzeit bis Block-Ende';
+    } else if (isEmom) {
+      subtitle = `Minute ${step.emomMinute} von ${step.emomMinutesTotal} · Rest der Minute = Pause`;
     } else if (!autoFlow && (ex.mode === 'time' || step.blockWorkSec > 0)) {
       subtitle = phaseTimer.isRunning()
         ? `Timer läuft · Satz ${engine.setIndex + 1} von ${step.setsCount}`
@@ -1433,6 +1481,16 @@ function renderPlayerState() {
     }
   }
 
+  // EMOM Mode Panel (#player-emom-panel): visible during active EMOM work/paused (hidden during prep & block rest)
+  const emomPanel = $('player-emom-panel');
+  if (emomPanel) {
+    const showEmomPanel = isEmom && (engine.phase === 'work' || (isPaused && effPhase === 'work'));
+    emomPanel.hidden = !showEmomPanel;
+    if (showEmomPanel) {
+      renderPlayerEmomPanel(step);
+    }
+  }
+
   // Render Interactive Set Progress Tiles (.set-pill / .is-current / .is-done) for HIIT steps
   const setFlags = engine.completedSets[engine.exIndex] || [];
   const pillUnit =
@@ -1440,9 +1498,10 @@ function renderPlayerState() {
       ? `${durations.workSec} Sek.`
       : formatExerciseTargetUnit(ex);
 
-  $('player-sets-grid').innerHTML = isAmrap
-    ? ''
-    : setFlags
+  $('player-sets-grid').innerHTML =
+    isAmrap || isEmom
+      ? ''
+      : setFlags
         .map((done, setIdx) => {
           const isCurrent =
             !done &&
@@ -1529,6 +1588,43 @@ function renderPlayerAmrapPanel(step) {
   }
 }
 
+function renderPlayerEmomPanel(step) {
+  const minuteEl = $('player-emom-minute-label');
+  const doneBtn = $('btn-emom-done');
+  const listEl = $('player-emom-exercises-list');
+
+  if (minuteEl) {
+    minuteEl.textContent = `Minute ${step.emomMinute} von ${step.emomMinutesTotal}`;
+  }
+  if (doneBtn) {
+    const isDone = Boolean(step.emomDoneInMinute);
+    doneBtn.setAttribute('aria-pressed', String(isDone));
+    const labelSpan = doneBtn.querySelector('span');
+    if (labelSpan) {
+      labelSpan.textContent = isDone ? 'In Rest-Time ✓' : 'Fertig → Rest-Time';
+    }
+  }
+  if (listEl) {
+    listEl.innerHTML = (step.emomExercises || [])
+      .map((ex, idx) => {
+        const noteHtml = ex.note
+          ? `<span class="amrap-ex-row__note">${escapeHtml(ex.note)}</span>`
+          : '';
+        return `
+          <li class="amrap-ex-row">
+            <span class="amrap-ex-row__num tabular-nums">${idx + 1}</span>
+            <div class="amrap-ex-row__body">
+              <span class="amrap-ex-row__name">${escapeHtml(ex.name)}</span>
+              ${noteHtml}
+            </div>
+            <span class="amrap-ex-row__target tabular-nums">${escapeHtml(formatExerciseTargetUnit(ex))}</span>
+          </li>
+        `;
+      })
+      .join('');
+  }
+}
+
 function renderPlayerQueue(engine) {
   const countEl = $('player-queue-count');
   const listEl = $('player-queue-list');
@@ -1538,7 +1634,9 @@ function renderPlayerQueue(engine) {
   const upcoming = engine.getUpcomingItems();
 
   if (upcoming.length === 0) {
-    countEl.textContent = engine.getCurrentBlockType() === 'amrap' ? 'Letzter Block' : 'Letzte Übung';
+    const curType = engine.getCurrentBlockType();
+    countEl.textContent =
+      curType === 'amrap' || curType === 'emom' ? 'Letzter Block' : 'Letzte Übung';
     listEl.innerHTML = '';
     listEl.hidden = true;
     emptyEl.hidden = false;
@@ -1557,8 +1655,14 @@ function renderPlayerQueue(engine) {
   const htmlParts = [];
   for (const item of upcoming) {
     if (item.isBlockStart) {
-      const badgeCls = item.blockType === 'amrap' ? 'badge--amrap' : 'badge--hiit';
-      const badgeText = item.blockType === 'amrap' ? 'AMRAP' : 'HIIT';
+      const badgeCls =
+        item.blockType === 'amrap'
+          ? 'badge--amrap'
+          : item.blockType === 'emom'
+            ? 'badge--emom'
+            : 'badge--hiit';
+      const badgeText =
+        item.blockType === 'amrap' ? 'AMRAP' : item.blockType === 'emom' ? 'EMOM' : 'HIIT';
       const headerTitle = item.blockTitle.toLowerCase().startsWith('block ')
         ? item.blockTitle
         : `Block ${item.blockIndex + 1} · ${item.blockTitle}`;
@@ -1610,8 +1714,9 @@ function togglePlayerGlobalPause() {
   } else {
     engine.resume();
     totalTimer.resume();
-    const isAmrap = engine.getCurrentBlockType() === 'amrap';
-    if (engine.timing.autoFlow || isAmrap || engine.phase === 'rest') {
+    const blockType = engine.getCurrentBlockType();
+    const isTimedBlock = blockType === 'amrap' || blockType === 'emom';
+    if (engine.timing.autoFlow || isTimedBlock || engine.phase === 'rest') {
       if (phaseTimer.getRemainingMs() > 0) {
         phaseTimer.resume();
       } else if (engine.phaseDurationSec > 0) {
@@ -2283,6 +2388,24 @@ function bindEditorEvents() {
     titles[titles.length - 1]?.focus();
   });
 
+  $('btn-add-block-emom')?.addEventListener('click', () => {
+    syncEditorBlocksFromDom();
+    const blockNum = appState.editorBlocks.length + 1;
+    const newBlock = createBlock({
+      type: 'emom',
+      title: `EMOM ${blockNum}`,
+      durationMin: 2,
+      restAfterBlockSec: 60,
+      exercises: [makeBlankEditorExercise('reps')],
+    });
+    newBlock.exercises[0].name = '';
+    appState.editorBlocks.push(newBlock);
+    renderEditorBlocks();
+
+    const titles = document.querySelectorAll('#editor-blocks-list [data-block-field="title"]');
+    titles[titles.length - 1]?.focus();
+  });
+
   $('btn-add-block-hiit')?.addEventListener('click', () => {
     syncEditorBlocksFromDom();
     const blockNum = appState.editorBlocks.length + 1;
@@ -2305,18 +2428,21 @@ function bindEditorEvents() {
 
   const blocksList = $('editor-blocks-list');
   blocksList?.addEventListener('click', (e) => {
-    // 1. Block type switch (AMRAP <-> HIIT)
+    // 1. Block type switch (AMRAP <-> EMOM <-> HIIT)
     const blockTypeBtn = e.target.closest('[data-block-field="type"]');
     if (blockTypeBtn) {
       const card = blockTypeBtn.closest('.editor-block-card');
       if (!card) return;
       const bIdx = Number.parseInt(card.dataset.blockIndex, 10);
-      const nextType = blockTypeBtn.dataset.value === 'amrap' ? 'amrap' : 'hiit';
+      const rawVal = blockTypeBtn.dataset.value;
+      const nextType = rawVal === 'amrap' ? 'amrap' : rawVal === 'emom' ? 'emom' : 'hiit';
       syncEditorBlocksFromDom();
       const block = appState.editorBlocks[bIdx];
       if (!block || block.type === nextType) return;
+      const prevType = block.type;
       block.type = nextType;
       if (nextType === 'amrap' && !block.durationMin) block.durationMin = 10;
+      if (nextType === 'emom' && prevType === 'hiit') block.durationMin = 2;
       if (nextType === 'hiit' && block.workSec === 0) block.workSec = 45;
       renderEditorBlocks();
       return;
@@ -2541,6 +2667,16 @@ function bindPlayerEvents() {
     const ex = engine?.getCurrentExercise();
     if (!engine || !ex || ex.mode !== 'time' || engine.timing.autoFlow) return;
     phaseTimer.reset(ex.target);
+    renderPlayerState();
+  });
+
+  // EMOM "Fertig → Rest-Time" Toggle
+  $('btn-emom-done')?.addEventListener('click', () => {
+    if (!playerState.engine || playerState.engine.getCurrentBlockType() !== 'emom') return;
+    const nowDone = playerState.engine.toggleEmomMinuteDone();
+    if (nowDone) {
+      audio.playSetDone();
+    }
     renderPlayerState();
   });
 

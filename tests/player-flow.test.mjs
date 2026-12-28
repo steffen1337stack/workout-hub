@@ -563,4 +563,115 @@ test('TabataFlowEngine marks isWorkoutStart exactly once when the first exercise
   assert.equal(manualStart.isWorkoutStart, true);
 });
 
+test('TabataFlowEngine runs consecutive EMOM blocks (default 2 Min.), no extra rest between minutes, restAfterBlockSec between blocks, toggleEmomMinuteDone, and ignores global HIIT preset', () => {
+  const emomWorkout = {
+    id: 'w-emom',
+    title: 'Double EMOM Test',
+    blocks: [
+      {
+        id: 'blk-emom-1',
+        type: 'emom',
+        title: 'EMOM 1 · Pull & Push',
+        durationMin: 2,
+        restAfterBlockSec: 60,
+        exercises: [
+          { id: 'e1', name: 'Pull-Ups', mode: 'reps', sets: 1, target: 6 },
+          { id: 'e2', name: 'Push-Ups', mode: 'reps', sets: 1, target: 10 },
+        ],
+      },
+      {
+        id: 'blk-emom-2',
+        type: 'emom',
+        title: 'EMOM 2 · Core Finisher',
+        durationMin: 3,
+        restAfterBlockSec: 0,
+        exercises: [
+          { id: 'e3', name: 'Burpees', mode: 'reps', sets: 1, target: 8 },
+        ],
+      },
+    ],
+  };
+
+  // Global preset 30-15 must NOT override EMOM's 60-second minutes!
+  const engine = new TabataFlowEngine(emomWorkout, {
+    autoFlow: true,
+    preset: '30-15',
+    prepSec: 5,
+  });
+
+  assert.equal(engine.isMultiBlock, true);
+  assert.equal(engine.blocks.length, 2);
+  assert.equal(engine.steps.length, 5); // 2 minutes + 3 minutes
+
+  // Prep (5s) -> EMOM 1 Minute 1 (60s)
+  const s0 = engine.start();
+  assert.equal(s0.phase, 'prep');
+  assert.equal(engine.getCurrentBlockType(), 'emom');
+
+  const s1 = engine.completeCurrentPhase();
+  assert.equal(s1.phase, 'work');
+  assert.equal(s1.event, 'work-start');
+  assert.equal(s1.isWorkoutStart, true);
+  assert.equal(s1.durationSec, 60); // NOT 30s from preset!
+  assert.equal(engine.getCurrentStep().emomMinute, 1);
+  assert.equal(engine.getCurrentStep().emomMinutesTotal, 2);
+  assert.equal(engine.getCurrentStep().emomDoneInMinute, false);
+
+  // Up next during Minute 1 -> Minute 2 of 2 (EMOM)
+  assert.equal(engine.getUpNextInfo().name, 'Minute 2 von 2 (EMOM)');
+
+  // Queue collapses upcoming EMOM 2 (3 mins) into ONE compact block item jumping to stepIndex 2!
+  const upcoming = engine.getUpcomingItems();
+  assert.equal(upcoming.length, 1);
+  assert.equal(upcoming[0].kind, 'emom');
+  assert.equal(upcoming[0].stepIndex, 2);
+  assert.equal(upcoming[0].name, 'EMOM 2 · Core Finisher');
+  assert.equal(upcoming[0].meta, '3 Min. · je 60s');
+
+  // Toggle "Fertig -> Rest-Time" without stopping phase
+  assert.equal(engine.toggleEmomMinuteDone(), true);
+  assert.equal(engine.phase, 'work');
+  assert.equal(engine.getCurrentStep().emomDoneInMinute, true);
+  assert.equal(engine.toggleEmomMinuteDone(), false);
+  assert.equal(engine.toggleEmomMinuteDone(), true);
+
+  // Minute 1 finishes -> NO extra rest! Directly jumps into Minute 2 (work-start, 60s, emomDoneInMinute reset to false)
+  const s2 = engine.completeCurrentPhase();
+  assert.equal(s2.phase, 'work');
+  assert.equal(s2.event, 'work-start');
+  assert.equal(s2.isWorkoutStart, false);
+  assert.equal(s2.durationSec, 60);
+  assert.equal(engine.getCurrentStep().emomMinute, 2);
+  assert.equal(engine.getCurrentStep().emomDoneInMinute, false);
+
+  // Up next during last minute of EMOM 1 -> Block 2: EMOM 2
+  assert.match(engine.getUpNextInfo().name, /Block 2: EMOM 2/);
+
+  // Minute 2 finishes -> Block Rest (60s from restAfterBlockSec)
+  const s3 = engine.completeCurrentPhase();
+  assert.equal(s3.phase, 'rest');
+  assert.equal(s3.event, 'rest-start');
+  assert.equal(s3.durationSec, 60);
+
+  // Block Rest finishes -> EMOM 2 Minute 1 (60s)
+  const s4 = engine.completeCurrentPhase();
+  assert.equal(s4.phase, 'work');
+  assert.equal(s4.durationSec, 60);
+  assert.equal(engine.getCurrentStep().blockIndex, 1);
+  assert.equal(engine.getCurrentStep().emomMinute, 1);
+  assert.equal(engine.getCurrentStep().emomMinutesTotal, 3);
+
+  // Remaining minutes of EMOM 2 run straight through to complete
+  const s5 = engine.completeCurrentPhase(); // Min 2
+  assert.equal(s5.phase, 'work');
+  assert.equal(engine.getCurrentStep().emomMinute, 2);
+  const s6 = engine.completeCurrentPhase(); // Min 3
+  assert.equal(s6.phase, 'work');
+  assert.equal(engine.getCurrentStep().emomMinute, 3);
+  const s7 = engine.completeCurrentPhase(); // Complete!
+  assert.equal(s7.phase, 'complete');
+  assert.equal(s7.completed, true);
+});
+
+
 

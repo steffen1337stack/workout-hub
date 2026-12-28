@@ -413,6 +413,12 @@
                   </svg>
                   <span>AMRAP-Block</span>
                 </button>
+                <button id="btn-add-block-emom" type="button" class="btn btn--dashed editor-add-block-btn editor-add-block-btn--emom">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"/>
+                  </svg>
+                  <span>EMOM-Block</span>
+                </button>
                 <button id="btn-add-block-hiit" type="button" class="btn btn--dashed editor-add-block-btn editor-add-block-btn--hiit">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 5v14M5 12h14"/>
@@ -596,7 +602,29 @@
                 </div>
               </div>
 
-              <!-- Interactive Set Progress Tiles (compact, tappable shortcut; hidden in AMRAP) -->
+              <!-- EMOM Mode Panel (shown when data-block-type="emom") -->
+              <div id="player-emom-panel" class="player-emom-panel" hidden>
+                <div class="player-emom-bar" role="group" aria-label="EMOM Minuten-Steuerung">
+                  <div class="player-emom-bar__stat">
+                    <span class="player-emom-bar__eyebrow">EMOM · Jede Minute</span>
+                    <span id="player-emom-minute-label" class="player-emom-bar__value tabular-nums">Minute 1 von 2</span>
+                  </div>
+
+                  <button id="btn-emom-done" type="button" class="btn btn--success player-emom-bar__done" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5"/>
+                    </svg>
+                    <span>Fertig → Rest-Time</span>
+                  </button>
+                </div>
+
+                <div class="player-amrap-exercises">
+                  <div class="player-amrap-exercises__label">Pro Minute absolvieren (Rest = Pause)</div>
+                  <ol id="player-emom-exercises-list" class="player-amrap-exercises-list"></ol>
+                </div>
+              </div>
+
+              <!-- Interactive Set Progress Tiles (compact, tappable shortcut; hidden in AMRAP & EMOM) -->
               <div id="player-sets-grid" class="player-sets-grid" role="group" aria-label="Satz-Fortschritt"></div>
             </article>
 

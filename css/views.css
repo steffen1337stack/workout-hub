@@ -397,6 +397,10 @@
   border-left-color: var(--cat-ganzkoerper-fg);
 }
 
+.detail-block-card[data-block-type="emom"] {
+  border-left-color: var(--cat-ausdauer-fg);
+}
+
 .detail-block-card[data-block-type="hiit"] {
   border-left-color: var(--cat-hiit-fg);
 }
@@ -496,6 +500,10 @@
   border-left-color: var(--cat-ganzkoerper-fg);
 }
 
+.editor-block-card[data-block-type="emom"] {
+  border-left-color: var(--cat-ausdauer-fg);
+}
+
 .editor-block-card[data-block-type="hiit"] {
   border-left-color: var(--cat-hiit-fg);
 }
@@ -523,7 +531,8 @@
   gap: var(--space-2);
 }
 
-.editor-block-settings--amrap {
+.editor-block-settings--amrap,
+.editor-block-settings--emom {
   grid-template-columns: repeat(2, 1fr);
 }
 
@@ -557,6 +566,11 @@
   border-top: 1px solid var(--border-subtle);
 }
 
+.editor-block-card .segmented__btn {
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+
 .editor-block-card .editor-exercise-item {
   background: var(--bg-surface);
   padding: var(--space-3);
@@ -577,8 +591,14 @@
 
 .editor-add-blocks-row {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
   gap: var(--space-2);
+}
+
+@media (min-width: 520px) {
+  .editor-add-blocks-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .editor-add-block-btn {
@@ -594,6 +614,16 @@
 
 .editor-add-block-btn--amrap:hover {
   border-color: var(--cat-ganzkoerper-fg);
+}
+
+.editor-add-block-btn--emom {
+  color: var(--cat-ausdauer-fg);
+  border-color: color-mix(in srgb, var(--cat-ausdauer-fg) 45%, transparent);
+  background: var(--cat-ausdauer-bg);
+}
+
+.editor-add-block-btn--emom:hover {
+  border-color: var(--cat-ausdauer-fg);
 }
 
 .editor-add-block-btn--hiit {
@@ -1121,15 +1151,76 @@
   flex: 1 1 120px;
 }
 
-/* AMRAP Mode Panel (Round Counter + Simultaneous Exercises List) */
-#view-player[data-block-type="amrap"] #player-sets-grid {
+/* AMRAP & EMOM Mode Panels (Round/Minute Controls + Simultaneous Exercises List) */
+#view-player[data-block-type="amrap"] #player-sets-grid,
+#view-player[data-block-type="emom"] #player-sets-grid {
   display: none;
 }
 
-.player-amrap-panel {
+.player-amrap-panel,
+.player-emom-panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.player-emom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface-subtle);
+  border: 1.5px solid var(--border-subtle);
+}
+
+.player-emom-bar__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-emom-bar__eyebrow {
+  font-size: 0.7rem;
+  font-weight: var(--weight-extrabold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cat-ausdauer-fg);
+}
+
+.player-emom-bar__value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-extrabold);
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.player-emom-bar__done {
+  flex: 1 1 176px;
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-extrabold);
+  border-radius: var(--radius-lg);
+}
+
+.player-emom-bar__done[aria-pressed="true"] {
+  background: var(--color-success-soft);
+  border-color: var(--color-success-solid);
+  color: var(--color-success);
+  box-shadow: none;
+}
+
+.player-emom-bar__done[aria-pressed="true"] svg {
+  display: none;
+}
+
+.player-emom-panel .amrap-ex-row__num {
+  background: var(--cat-ausdauer-bg);
+  color: var(--cat-ausdauer-fg);
 }
 
 .player-amrap-counter {
