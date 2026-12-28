@@ -7,11 +7,160 @@ export class AudioFeedback {
     this.enabled = Boolean(initialEnabled);
     this._ctx = null;
     this._noiseBuffer = null;
+    this._whistleUrl = './audio/whistle.m4a';
+    this._whistleRawBytes = null;
+    this._whistleFetchPromise = null;
+    this._whistleBuffer = null;
+    this._whistleDecodePromise = null;
+  }
+
+  /**
+   * Pre-fetch the real whistle audio file early so playback has zero latency (even offline).
+   */
+  preloadWhistle(url = this._whistleUrl) {
+    this._whistleUrl = url;
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+    if (this._whistleRawBytes) return Promise.resolve(this._whistleRawBytes);
+    if (!this._whistleFetchPromise) {
+      this._whistleFetchPromise = fetch(url)
+        .then((res) => (res && res.ok ? res.arrayBuffer() : null))
+        .then((buf) => {
+          if (buf && buf.byteLength > 0) {
+            this._whistleRawBytes = buf;
+          }
+          return this._whistleRawBytes;
+        })
+        .catch(() => null);
+    }
+    return this._whistleFetchPromise;
+  }
+
+  /**
+   * Automatically trim leading/trailing silence & rustling around the loudest whistle blast
+   * and normalize peak loudness with smooth fade-in / fade-out.
+   */
+  _trimAndNormalizeWhistle(ctx, rawBuffer) {
+    if (!rawBuffer || rawBuffer.length === 0) return rawBuffer;
+    const sr = rawBuffer.sampleRate;
+    const len = rawBuffer.length;
+    const ch0 = rawBuffer.getChannelData(0);
+
+    const winSize = Math.max(1, Math.floor(sr * 0.025));
+    const hop = Math.max(1, Math.floor(sr * 0.01));
+    const rmsList = [];
+    let maxRms = 0;
+    let peakWinIdx = 0;
+
+    for (let pos = 0; pos + winSize <= len; pos += hop) {
+      let sumSq = 0;
+      for (let i = 0; i < winSize; i += 1) {
+        const s = ch0[pos + i];
+        sumSq += s * s;
+      }
+      const rms = Math.sqrt(sumSq / winSize);
+      const idx = rmsList.length;
+      rmsList.push(rms);
+      if (rms > maxRms) {
+        maxRms = rms;
+        peakWinIdx = idx;
+      }
+    }
+
+    if (maxRms < 0.002 || rmsList.length === 0) {
+      return rawBuffer;
+    }
+
+    // Walk backward from peak to find whistle onset (tolerate tiny 40ms dips)
+    const startThresh = maxRms * 0.08;
+    let startWin = peakWinIdx;
+    let quietCount = 0;
+    for (let i = peakWinIdx; i >= 0; i -= 1) {
+      if (rmsList[i] >= startThresh) {
+        startWin = i;
+        quietCount = 0;
+      } else {
+        quietCount += 1;
+        if (quietCount >= 4) break;
+      }
+    }
+
+    // Walk forward from peak to find whistle end (tolerate tiny 70ms trill dips)
+    const endThresh = maxRms * 0.05;
+    let endWin = peakWinIdx;
+    quietCount = 0;
+    for (let i = peakWinIdx; i < rmsList.length; i += 1) {
+      if (rmsList[i] >= endThresh) {
+        endWin = i;
+        quietCount = 0;
+      } else {
+        quietCount += 1;
+        if (quietCount >= 7) break;
+      }
+    }
+
+    const startSample = Math.max(0, startWin * hop - Math.floor(sr * 0.025));
+    const endSample = Math.min(len, endWin * hop + winSize + Math.floor(sr * 0.08));
+    const outLen = Math.max(1, endSample - startSample);
+
+    // Find peak amplitude in trimmed region for clean normalization
+    let peakAmp = 0;
+    const numCh = rawBuffer.numberOfChannels;
+    for (let c = 0; c < numCh; c += 1) {
+      const src = rawBuffer.getChannelData(c);
+      for (let i = startSample; i < endSample; i += 1) {
+        const a = Math.abs(src[i]);
+        if (a > peakAmp) peakAmp = a;
+      }
+    }
+    const normGain = peakAmp > 0.01 ? Math.min(3.2, 0.94 / peakAmp) : 1;
+
+    const fadeInSamples = Math.min(Math.floor(sr * 0.012), Math.floor(outLen * 0.15));
+    const fadeOutSamples = Math.min(Math.floor(sr * 0.038), Math.floor(outLen * 0.25));
+
+    const trimmed = ctx.createBuffer(numCh, outLen, sr);
+    for (let c = 0; c < numCh; c += 1) {
+      const src = rawBuffer.getChannelData(c);
+      const dst = trimmed.getChannelData(c);
+      for (let i = 0; i < outLen; i += 1) {
+        let env = 1;
+        if (i < fadeInSamples) {
+          env = i / Math.max(1, fadeInSamples);
+        } else if (i > outLen - fadeOutSamples) {
+          env = (outLen - i) / Math.max(1, fadeOutSamples);
+        }
+        const val = src[startSample + i] * normGain * env;
+        dst[i] = Math.max(-0.98, Math.min(0.98, val));
+      }
+    }
+    return trimmed;
+  }
+
+  _ensureWhistleDecoded(ctx) {
+    if (this._whistleBuffer) return Promise.resolve(this._whistleBuffer);
+    if (!ctx) return Promise.resolve(null);
+    if (!this._whistleDecodePromise) {
+      this._whistleDecodePromise = this.preloadWhistle()
+        .then((rawBytes) => {
+          if (!rawBytes) return null;
+          // Slice copy so decodeAudioData never detaches our cached ArrayBuffer
+          return ctx.decodeAudioData(rawBytes.slice(0));
+        })
+        .then((decoded) => {
+          if (!decoded) return null;
+          this._whistleBuffer = this._trimAndNormalizeWhistle(ctx, decoded);
+          return this._whistleBuffer;
+        })
+        .catch(() => null);
+    }
+    return this._whistleDecodePromise;
   }
 
   unlock() {
     if (!this.enabled) return;
-    this._getContext();
+    const ctx = this._getContext();
+    if (ctx) {
+      this._ensureWhistleDecoded(ctx);
+    }
   }
 
   _getNoiseBuffer(ctx) {
@@ -94,12 +243,61 @@ export class AudioFeedback {
   }
 
   /**
-   * Trillerpfeifen-Pfiff Variante #3 („Tabata Kurz-Pfiff“) für den Start.
-   * Synthetisiert per Web Audio API: knackiger 0.36s Pfiff (2850 → 3180 → 3160 → 3020 Hz)
-   * + schneller 42-Hz-Erbsen-Triller (40 → 44 → 40 Hz, FM 140 Hz / AM 0.24)
-   * + 2. Oberton (0.12) + Bandpass-Luftstrom (3300 Hz, Q=4.2, Gain 0.20).
+   * Spielt den echten, automatisch zugeschnittenen Trillerpfeifen-Sound (`audio/whistle.m4a`)
+   * für den Start der ersten Übung ab (mit sofortigem Web-Audio-Fallback, falls nicht geladen).
    */
-  playWhistle({ durationSec = 0.36, delaySec = 0 } = {}) {
+  playWhistle({ delaySec = 0 } = {}) {
+    if (!this.enabled) return;
+    const ctx = this._getContext();
+    if (!ctx) return;
+
+    const playBuffer = (buffer) => {
+      try {
+        const startTime = ctx.currentTime + delaySec;
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+
+        const gainNode = ctx.createGain();
+        gainNode.gain.setValueAtTime(0.95, startTime);
+
+        src.connect(gainNode);
+        gainNode.connect(ctx.destination);
+        src.start(startTime);
+        this.vibrate([120, 40, 220]);
+      } catch {
+        this._playSynthWhistle({ delaySec });
+      }
+    };
+
+    if (this._whistleBuffer) {
+      playBuffer(this._whistleBuffer);
+      return;
+    }
+
+    // If still decoding (e.g. instant start with 0s prep), wait briefly then play real sample
+    let settled = false;
+    const fallbackTimer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      this._playSynthWhistle({ delaySec: 0 });
+    }, 450);
+
+    this._ensureWhistleDecoded(ctx).then((buffer) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallbackTimer);
+      if (buffer) {
+        playBuffer(buffer);
+      } else {
+        this._playSynthWhistle({ delaySec: 0 });
+      }
+    });
+  }
+
+  /**
+   * Fallback-Synthese (Tabata Kurz-Pfiff), falls die Audio-Datei nicht dekodiert werden kann.
+   */
+  _playSynthWhistle({ durationSec = 0.36, delaySec = 0 } = {}) {
     if (!this.enabled) return;
     const ctx = this._getContext();
     if (!ctx) return;

@@ -3149,6 +3149,7 @@ function init() {
   updateOnlineBadge();
   initPwa();
   loadAppData();
+  audio.preloadWhistle();
 }
 
 init();
