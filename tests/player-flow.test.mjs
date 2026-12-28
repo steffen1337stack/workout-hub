@@ -618,8 +618,8 @@ test('TabataFlowEngine runs consecutive EMOM blocks (default 2 Min.), no extra r
   assert.equal(engine.getCurrentStep().emomMinutesTotal, 2);
   assert.equal(engine.getCurrentStep().emomDoneInMinute, false);
 
-  // Up next during Minute 1 -> Minute 2 of 2 (EMOM)
-  assert.equal(engine.getUpNextInfo().name, 'Minute 2 von 2 (EMOM)');
+  // Up next during Minute 1 -> Minute 2 / 2
+  assert.equal(engine.getUpNextInfo().name, 'Minute 2 / 2');
 
   // Queue collapses upcoming EMOM 2 (3 mins) into ONE compact block item jumping to stepIndex 2!
   const upcoming = engine.getUpcomingItems();
@@ -627,7 +627,7 @@ test('TabataFlowEngine runs consecutive EMOM blocks (default 2 Min.), no extra r
   assert.equal(upcoming[0].kind, 'emom');
   assert.equal(upcoming[0].stepIndex, 2);
   assert.equal(upcoming[0].name, 'EMOM 2 · Core Finisher');
-  assert.equal(upcoming[0].meta, '3 Min. · je 60s');
+  assert.equal(upcoming[0].meta, '3 Min.');
 
   // Toggle "Fertig -> Rest-Time" without stopping phase
   assert.equal(engine.toggleEmomMinuteDone(), true);
@@ -706,9 +706,10 @@ test('TabataFlowEngine runs the full 32-minute alternating Odd/Even EMOM workout
     ['Push Ups', 'Goblet Squats', 'Single Leg V-Ups']
   );
 
-  // UpNext during Block 1 Min 1 previews Min 2 Slot B + its exercises
+  // UpNext during Block 1 Min 1 previews Min 2 Slot B + its exercises concisely
   const upNextM2 = engine.getUpNextInfo();
-  assert.match(upNextM2.name, /Minute 2 von 10.*Minute B · Gerade.*Thrusters/);
+  assert.match(upNextM2.name, /^Minute B · Thrusters/);
+  assert.equal(upNextM2.target, 'Min. 2/10');
 
   // Queue shows Block 2 (stepIndex 10) & Block 3 (stepIndex 20) as 2 compact entries
   const queue = engine.getUpcomingItems();
@@ -739,11 +740,11 @@ test('TabataFlowEngine runs the full 32-minute alternating Odd/Even EMOM workout
   assert.equal(engine.getCurrentStep().emomMinute, 10);
   assert.equal(engine.getCurrentStep().emomSlotIndex, 1); // Minute 10 = Slot B
 
-  // Block 1 finishes -> 60s Block Pause previewing Block 2 + Slot A
+  // Block 1 finishes -> 60s Block Pause previewing Block 2 + Minute A
   const pause1 = engine.completeCurrentPhase();
   assert.equal(pause1.phase, 'rest');
   assert.equal(pause1.durationSec, 60);
-  assert.match(engine.getUpNextInfo().name, /Block 2.*Minute A · Gerade/);
+  assert.match(engine.getUpNextInfo().name, /Block 2.*Minute A$/);
 
   // Block 2 Min 1 = Slot A (Chest Press, Glute Bridge (DB), Bicycles)
   const b2m1 = engine.completeCurrentPhase();
@@ -771,7 +772,7 @@ test('TabataFlowEngine runs the full 32-minute alternating Odd/Even EMOM workout
   const pause2 = engine.completeCurrentPhase();
   assert.equal(pause2.phase, 'rest');
   assert.equal(pause2.durationSec, 60);
-  assert.match(engine.getUpNextInfo().name, /Block 3.*Minute A · Ungerade/);
+  assert.match(engine.getUpNextInfo().name, /Block 3.*Minute A$/);
 
   // Block 3 Min 1..10 -> Complete!
   const b3m1 = engine.completeCurrentPhase();

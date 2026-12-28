@@ -103,8 +103,8 @@ export function normalizeBlockType(value) {
 }
 
 const DEFAULT_EMOM_SLOT_LABELS = Object.freeze([
-  'Minute A · Ungerade',
-  'Minute B · Gerade',
+  'Minute A',
+  'Minute B',
 ]);
 
 export function createBlock(input = {}) {

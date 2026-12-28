@@ -1131,6 +1131,14 @@
   line-height: var(--leading-snug);
 }
 
+/* Hide HIIT preset timing bar during EMOM / AMRAP blocks for a cleaner, calmer player */
+#view-player[data-block-type="emom"] .player-timing-bar,
+#view-player[data-block-type="emom"] .player-timing-panel,
+#view-player[data-block-type="amrap"] .player-timing-bar,
+#view-player[data-block-type="amrap"] .player-timing-panel {
+  display: none;
+}
+
 /* Main Player Body */
 .player-body {
   flex: 1 1 auto;
