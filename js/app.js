@@ -1204,10 +1204,17 @@ function applyPlayerTransition(transition, { skipAudio = false } = {}) {
   }
 
   if (!skipAudio) {
-    if (transition.event === 'prep-start' || transition.event === 'manual-start') {
+    if (transition.event === 'prep-start') {
+      audio.unlock();
       audio.playStart();
+    } else if (transition.event === 'manual-start') {
+      audio.playWhistle();
     } else if (transition.event === 'work-start') {
-      audio.playGo();
+      if (transition.isWorkoutStart) {
+        audio.playWhistle();
+      } else {
+        audio.playGo();
+      }
     } else if (transition.event === 'rest-start') {
       audio.playRestStart();
     } else if (transition.event === 'rest-end-manual') {

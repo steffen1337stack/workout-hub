@@ -311,6 +311,7 @@ export class TabataFlowEngine {
     this.nextExIndex = null;
     this.nextSetIndex = null;
     this.pausedFromPhase = null;
+    this._hasStartedFirstWork = false;
     for (const step of this.steps) {
       step.amrapRounds = 0;
     }
@@ -327,6 +328,7 @@ export class TabataFlowEngine {
     const firstStep = this.steps[0];
     if (!this.timing.autoFlow && firstStep.kind !== 'amrap') {
       this.phase = 'work';
+      this._hasStartedFirstWork = true;
       const ex = firstStep.exercise;
       this.phaseDurationSec =
         firstStep.blockWorkSec > 0
@@ -334,7 +336,13 @@ export class TabataFlowEngine {
           : ex.mode === 'time'
             ? Math.max(1, Number(ex.target) || this.timing.workSec)
             : 0;
-      return { phase: 'work', durationSec: this.phaseDurationSec, event: 'manual-start', completed: false };
+      return {
+        phase: 'work',
+        durationSec: this.phaseDurationSec,
+        event: 'manual-start',
+        isWorkoutStart: true,
+        completed: false,
+      };
     }
 
     if (this.timing.prepSec > 0) {
@@ -361,10 +369,21 @@ export class TabataFlowEngine {
       return { phase: 'complete', durationSec: 0, event: 'workout-complete', completed: true };
     }
 
+    const isWorkoutStart = !this._hasStartedFirstWork && stepIdx === 0 && setIdx === 0;
+    if (isWorkoutStart) {
+      this._hasStartedFirstWork = true;
+    }
+
     if (step.kind === 'amrap' || this.timing.autoFlow) {
       const { workSec } = resolveStepDurations(step, this.timing);
       this.phaseDurationSec = workSec;
-      return { phase: 'work', durationSec: workSec, event: 'work-start', completed: false };
+      return {
+        phase: 'work',
+        durationSec: workSec,
+        event: 'work-start',
+        isWorkoutStart,
+        completed: false,
+      };
     }
 
     const ex = step.exercise;
@@ -374,7 +393,13 @@ export class TabataFlowEngine {
         : ex && ex.mode === 'time'
           ? Math.max(1, Number(ex.target) || this.timing.workSec)
           : 0;
-    return { phase: 'work', durationSec: this.phaseDurationSec, event: 'manual-work', completed: false };
+    return {
+      phase: 'work',
+      durationSec: this.phaseDurationSec,
+      event: 'manual-work',
+      isWorkoutStart,
+      completed: false,
+    };
   }
 
   /**

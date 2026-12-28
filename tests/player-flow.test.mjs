@@ -519,4 +519,48 @@ test('TabataFlowEngine handles multi-round HIIT circuit & jumpToStep across bloc
   assert.equal(engine.getCurrentExercise().name, 'Squats');
 });
 
+test('TabataFlowEngine marks isWorkoutStart exactly once when the first exercise begins', () => {
+  const workout = {
+    id: 'w-whistle',
+    title: 'Whistle Kickoff Test',
+    exercises: [
+      { id: 'e1', name: 'Burpees', mode: 'time', sets: 1, target: 30, restSec: 15 },
+      { id: 'e2', name: 'Plank', mode: 'time', sets: 1, target: 30, restSec: 0 },
+    ],
+  };
+
+  // Case 1: with prepSec > 0 -> prep-start has no kickoff flag, first work-start DOES
+  const withPrep = new TabataFlowEngine(workout, { autoFlow: true, preset: 'exercise', prepSec: 5 });
+  const prep = withPrep.start();
+  assert.equal(prep.event, 'prep-start');
+  assert.notEqual(prep.isWorkoutStart, true);
+
+  const firstWork = withPrep.completeCurrentPhase();
+  assert.equal(firstWork.event, 'work-start');
+  assert.equal(firstWork.isWorkoutStart, true);
+
+  const rest = withPrep.completeCurrentPhase();
+  assert.equal(rest.event, 'rest-start');
+
+  const secondWork = withPrep.completeCurrentPhase();
+  assert.equal(secondWork.event, 'work-start');
+  assert.equal(secondWork.isWorkoutStart, false);
+
+  // Jumping back to Exercise 0 later must NOT re-trigger kickoff whistle
+  const jumpBack = withPrep.jumpToExercise(0);
+  assert.equal(jumpBack.isWorkoutStart, false);
+
+  // Case 2: prepSec === 0 -> immediate start triggers isWorkoutStart
+  const noPrep = new TabataFlowEngine(workout, { autoFlow: true, preset: 'exercise', prepSec: 0 });
+  const directWork = noPrep.start();
+  assert.equal(directWork.event, 'work-start');
+  assert.equal(directWork.isWorkoutStart, true);
+
+  // Case 3: manual mode -> manual-start triggers isWorkoutStart
+  const manual = new TabataFlowEngine(workout, { autoFlow: false, preset: 'exercise', prepSec: 5 });
+  const manualStart = manual.start();
+  assert.equal(manualStart.event, 'manual-start');
+  assert.equal(manualStart.isWorkoutStart, true);
+});
+
 
