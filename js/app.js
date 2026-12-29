@@ -1337,18 +1337,12 @@ function applyPlayerTransition(transition, { skipAudio = false } = {}) {
     if (transition.event === 'prep-start') {
       audio.unlock();
       audio.playStart();
-    } else if (transition.event === 'manual-start') {
+    } else if (transition.event === 'manual-start' || transition.event === 'work-start') {
       audio.playWhistle();
-    } else if (transition.event === 'work-start') {
-      if (transition.isWorkoutStart) {
-        audio.playWhistle();
-      } else {
-        audio.playGo();
-      }
     } else if (transition.event === 'rest-start') {
       audio.playRestStart();
     } else if (transition.event === 'rest-end-manual') {
-      audio.playGo();
+      audio.playWhistle();
       showToast('Pause beendet — weiter geht’s!', 'success', 2200);
     } else if (transition.event === 'manual-set-done') {
       audio.playSetDone();
@@ -2847,7 +2841,7 @@ function bindPlayerEvents() {
         phaseTimer.resume();
       } else {
         phaseTimer.start(ex.target);
-        audio.playGo();
+        audio.playWhistle();
       }
     }
     renderPlayerState();
